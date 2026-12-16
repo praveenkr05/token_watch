@@ -1,35 +1,36 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Fintech-Editorial Mint & Forest palette inspired by minimalist banking
-/// and modern travel discovery apps.
+/// Midnight Plum & Warm Amber palette derived from the Token Watch hourglass logo.
 class AppColors {
   AppColors._();
 
-  // ── Signature Brand Accents (Botanical Mint & Forest Slate) ────
-  static const Color accentDark = Color(0xFF22C58B); // Luminous Mint
-  static const Color accentLight = Color(0xFF16A368); // Fresh Emerald Mint
-  static const Color forestCard = Color(0xFF102A24); // Deep Forest Hero Card
-  static const Color forestCardEnd = Color(0xFF173D34);
-  static const Color secondaryDark = Color(0xFF34D399);
-  static const Color secondaryLight = Color(0xFF102A24); // Deep Forest Pill
-  static const Color accentMutedDark = Color(0xFF14352B);
-  static const Color accentMutedLight = Color(0xFFE6F7F0);
+  // ── Signature Brand Accents (Midnight Plum & Warm Amber) ───────
+  static const Color accentDark = Color(0xFFF59E42); // Warm Amber Gold
+  static const Color accentLight = Color(0xFF5B21B6); // Royal Plum Indigo
+  static const Color heroCardStart = Color(0xFF1D0F38); // Midnight Plum
+  static const Color heroCardEnd = Color(0xFF361B66); // Royal Indigo
+  static const Color forestCard = heroCardStart; // Backward-compatible alias
+  static const Color forestCardEnd = heroCardEnd; // Backward-compatible alias
+  static const Color secondaryDark = Color(0xFFA78BFA); // Luminous Lavender
+  static const Color secondaryLight = Color(0xFF1E113A); // Deep Plum Pill
+  static const Color accentMutedDark = Color(0xFF2B1C42);
+  static const Color accentMutedLight = Color(0xFFEDE9FE);
   static const Color onAccent = Color(0xFFFFFFFF);
 
   // Backward-compatible aliases
   static const Color primary = accentLight;
   static const Color onPrimary = onAccent;
 
-  // ── Dark Surfaces ──────────────────────────────────────────────
-  static const Color bgDark = Color(0xFF0B100F);
-  static const Color bgSecondaryDark = Color(0xFF111816);
-  static const Color cardDark = Color(0xFF16201D);
-  static const Color elevatedDark = Color(0xFF1E2B27);
-  static const Color borderDark = Color(0xFF263631);
-  static const Color borderSubtleDark = Color(0xFF1D2925);
-  static const Color textPrimaryDark = Color(0xFFF3F6F5);
-  static const Color textSecondaryDark = Color(0xFF9AA8A3);
-  static const Color textTertiaryDark = Color(0xFF6B7974);
+  // ── Dark Surfaces (Obsidian Plum) ──────────────────────────────
+  static const Color bgDark = Color(0xFF0B0814);
+  static const Color bgSecondaryDark = Color(0xFF120D20);
+  static const Color cardDark = Color(0xFF171128);
+  static const Color elevatedDark = Color(0xFF211938);
+  static const Color borderDark = Color(0xFF2D234A);
+  static const Color borderSubtleDark = Color(0xFF221A3A);
+  static const Color textPrimaryDark = Color(0xFFF6F4FA);
+  static const Color textSecondaryDark = Color(0xFFA79EC0);
+  static const Color textTertiaryDark = Color(0xFF73698E);
 
   // Backward-compatible aliases
   static const Color surfaceDark = bgDark;
@@ -37,16 +38,16 @@ class AppColors {
   static const Color onSurfaceDark = textPrimaryDark;
   static const Color onSurfaceVariantDark = textSecondaryDark;
 
-  // ── Light Surfaces (Warm Mist & Frosted White) ─────────────────
-  static const Color bgLight = Color(0xFFF4F6F5);
-  static const Color bgSecondaryLight = Color(0xFFECEFED);
+  // ── Light Surfaces (Alabaster Lavender) ────────────────────────
+  static const Color bgLight = Color(0xFFF6F4FA);
+  static const Color bgSecondaryLight = Color(0xFFEDEAF5);
   static const Color cardLight = Color(0xFFFFFFFF);
-  static const Color elevatedLight = Color(0xFFE9EEEC);
-  static const Color borderLight = Color(0xFFE1E7E4);
-  static const Color borderSubtleLight = Color(0xFFEDF1EF);
-  static const Color textPrimaryLight = Color(0xFF111816);
-  static const Color textSecondaryLight = Color(0xFF64706B);
-  static const Color textTertiaryLight = Color(0xFF919D98);
+  static const Color elevatedLight = Color(0xFFE7E2F2);
+  static const Color borderLight = Color(0xFFDCD6EA);
+  static const Color borderSubtleLight = Color(0xFFECE8F5);
+  static const Color textPrimaryLight = Color(0xFF140E24);
+  static const Color textSecondaryLight = Color(0xFF5D5475);
+  static const Color textTertiaryLight = Color(0xFF8C82A6);
 
   // Backward-compatible aliases
   static const Color surfaceLight = bgLight;
@@ -55,25 +56,28 @@ class AppColors {
   static const Color onSurfaceVariantLight = textSecondaryLight;
 
   // ── Semantic Status ────────────────────────────────────────────
-  static const Color success = Color(0xFF16A368);
-  static const Color warning = Color(0xFFD97706);
-  static const Color error = Color(0xFFDC2626);
-  static const Color info = Color(0xFF0D9488);
+  static const Color success = Color(0xFF10B981);
+  static const Color warning = Color(0xFFF59E0B);
+  static const Color error = Color(0xFFEF4444);
+  static const Color info = Color(0xFF6366F1);
 
   // ── Usage Levels ───────────────────────────────────────────────
-  static const Color usageGreen = Color(0xFF16A368);
-  static const Color usageYellow = Color(0xFFD97706);
-  static const Color usageRed = Color(0xFFDC2626);
+  static const Color usageGreen = Color(0xFF10B981);
+  static const Color usageYellow = Color(0xFFF59E0B);
+  static const Color usageRed = Color(0xFFEF4444);
   static const Color usageDarkRed = Color(0xFF991B1B);
 
   // ── Charts ─────────────────────────────────────────────────────
-  static const List<Color> chartGradient = [accentLight, Color(0xFF22C58B)];
+  static const List<Color> chartGradient = [
+    Color(0xFF6D28D9),
+    Color(0xFFF59E42),
+  ];
   static const List<Color> chartSeries = [
-    Color(0xFF16A368),
-    Color(0xFF102A24),
-    Color(0xFF0D9488),
-    Color(0xFFD97706),
-    Color(0xFF2563EB),
-    Color(0xFF6366F1),
+    Color(0xFF6D28D9),
+    Color(0xFFF59E42),
+    Color(0xFF10B981),
+    Color(0xFF0EA5E9),
+    Color(0xFFEC4899),
+    Color(0xFF8B5CF6),
   ];
 }

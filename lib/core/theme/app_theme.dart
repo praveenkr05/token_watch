@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:token_watch/core/constants/app_colors.dart';
 import 'package:token_watch/core/constants/app_spacing.dart';
@@ -57,13 +58,16 @@ class AppTheme {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           ),
         ),
-        appBarTheme: const AppBarTheme(
+        appBarTheme: AppBarTheme(
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
           backgroundColor: Colors.transparent,
           foregroundColor: AppColors.textPrimaryDark,
           surfaceTintColor: Colors.transparent,
+          systemOverlayStyle: SystemUiOverlayStyle.light.copyWith(
+            statusBarColor: Colors.transparent,
+          ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
@@ -161,13 +165,16 @@ class AppTheme {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           ),
         ),
-        appBarTheme: const AppBarTheme(
+        appBarTheme: AppBarTheme(
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
           backgroundColor: Colors.transparent,
           foregroundColor: AppColors.textPrimaryLight,
           surfaceTintColor: Colors.transparent,
+          systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
+            statusBarColor: Colors.transparent,
+          ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
