@@ -37,7 +37,11 @@ class _ProvidersScreenState extends ConsumerState<ProvidersScreen> {
     final usageState = ref.watch(usageStateProvider);
     final settings = ref.watch(settingsNotifierProvider);
 
-    final filtered = ProviderId.values.where((id) {
+    final enabledProviders = ProviderId.values
+        .where((id) => settings.isProviderEnabled(id))
+        .toList();
+
+    final filtered = enabledProviders.where((id) {
       if (_query.isEmpty) return true;
       return id.displayName.toLowerCase().contains(_query.toLowerCase());
     }).toList();
@@ -53,7 +57,7 @@ class _ProvidersScreenState extends ConsumerState<ProvidersScreen> {
         _filter == _ProviderFilter.connected ? <ProviderId>[] : allAvailable;
 
     final hasAnyConfigured =
-        ProviderId.values.any((id) => apiKeysState.isConfigured(id));
+        enabledProviders.any((id) => apiKeysState.isConfigured(id));
 
     return Scaffold(
       appBar: AppBar(
@@ -187,7 +191,27 @@ class _ProvidersScreenState extends ConsumerState<ProvidersScreen> {
               const SizedBox(height: AppSpacing.sm),
             ],
           ],
-          if (connected.isEmpty && available.isEmpty)
+          if (enabledProviders.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+              child: Column(
+                children: [
+                  Text(
+                    'All providers are currently disabled in Settings.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  FilledButton(
+                    onPressed: () => context.go('/settings'),
+                    child: const Text('Enable in Settings'),
+                  ),
+                ],
+              ),
+            )
+          else if (connected.isEmpty && available.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
               child: Center(

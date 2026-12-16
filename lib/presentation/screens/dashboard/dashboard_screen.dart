@@ -162,24 +162,35 @@ class DashboardScreen extends ConsumerWidget {
         onRefresh: () => ref.read(usageNotifierProvider.notifier).refreshAll(),
         child: isInitialLoading
             ? const TokenLoadingWidget(isFullPage: true)
-            : connectedIds.isEmpty
+            : enabledConnected.isEmpty
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
                       const SizedBox(height: AppSpacing.xl),
                       TokenEmptyState(
                         icon: Icons.hub_outlined,
-                        title: 'Connect your first AI provider',
-                        subtitle:
-                            'Add an API key for OpenAI, Anthropic, Google, Copilot, OpenRouter, or DeepSeek.',
+                        title: connectedIds.isEmpty
+                            ? 'Connect your first AI provider'
+                            : 'All connected providers are disabled',
+                        subtitle: connectedIds.isEmpty
+                            ? 'Add an API key for OpenAI, Anthropic, Google, Copilot, OpenRouter, or DeepSeek.'
+                            : 'Enable one or more providers in Settings to view live usage and telemetry.',
                         action: Wrap(
                           spacing: AppSpacing.sm,
                           runSpacing: AppSpacing.xs,
                           alignment: WrapAlignment.center,
                           children: [
                             FilledButton(
-                              onPressed: () => context.go('/providers'),
-                              child: const Text('Connect Provider'),
+                              onPressed: () => context.go(
+                                connectedIds.isEmpty
+                                    ? '/providers'
+                                    : '/settings',
+                              ),
+                              child: Text(
+                                connectedIds.isEmpty
+                                    ? 'Connect Provider'
+                                    : 'Manage in Settings',
+                              ),
                             ),
                             OutlinedButton(
                               onPressed: () => context.push('/onboarding'),
@@ -317,35 +328,42 @@ class DashboardScreen extends ConsumerWidget {
                       // Recent Activity Feed
                       const SectionHeader(title: 'Recent Activity'),
                       const SizedBox(height: AppSpacing.xs),
-                      if (usageState.activityEvents.isEmpty)
-                        TokenGlassCard(
-                          child: Text(
-                            'No activity events yet.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
+                      Builder(
+                        builder: (context) {
+                          final visibleEvents = usageState.activityEvents
+                              .where(
+                                (e) => settings.isProviderEnabled(e.providerId),
+                              )
+                              .toList();
+                          if (visibleEvents.isEmpty) {
+                            return TokenGlassCard(
+                              child: Text(
+                                'No activity events yet.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            );
+                          }
+                          return TokenGlassCard(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.xs,
                             ),
-                          ),
-                        )
-                      else
-                        TokenGlassCard(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.xs,
-                          ),
-                          child: Column(
-                            children: [
-                              for (int i = 0;
-                                  i < usageState.activityEvents.length && i < 5;
-                                  i++) ...[
-                                _ActivityRow(
-                                    event: usageState.activityEvents[i]),
-                                if (i < usageState.activityEvents.length - 1 &&
-                                    i < 4)
-                                  const Divider(height: 1),
+                            child: Column(
+                              children: [
+                                for (int i = 0;
+                                    i < visibleEvents.length && i < 5;
+                                    i++) ...[
+                                  _ActivityRow(event: visibleEvents[i]),
+                                  if (i < visibleEvents.length - 1 && i < 4)
+                                    const Divider(height: 1),
+                                ],
                               ],
-                            ],
-                          ),
-                        ),
+                            ),
+                          );
+                        },
+                      ),
                       const SizedBox(height: AppSpacing.lg),
                     ],
                   ),
