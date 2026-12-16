@@ -29,6 +29,7 @@ class CopilotProvider extends ProviderAdapter {
     supportsModelBreakdown: false,
     supportsRateLimits: false,
     supportsResetTimestamp: false,
+    isFixedPlan: true,
     accountTypeDescription:
         'GitHub Personal Access Token (PAT) with optional Organization slug for Copilot Enterprise/Business billing & seat metrics.',
     limitationNote:

@@ -87,6 +87,22 @@ class SettingsNotifier extends StateNotifier<SettingsConfig> {
     await _updateAndPersist(state.copyWith(monthlyBudgetsUsd: current));
   }
 
+  Future<void> setQuotaThresholdPercent(ProviderId id, double? percent) async {
+    final current = Map<ProviderId, double>.from(state.quotaThresholdsPercent);
+    if (percent == null || percent <= 0) {
+      current.remove(id);
+    } else {
+      current[id] = percent.clamp(1, 100);
+    }
+    await _updateAndPersist(state.copyWith(quotaThresholdsPercent: current));
+  }
+
+  Future<void> setPreferredCurrency(String currency) async {
+    await _updateAndPersist(
+      state.copyWith(preferredCurrency: currency.toUpperCase()),
+    );
+  }
+
   Future<void> setRefreshInterval(Duration interval) async {
     await _updateAndPersist(state.copyWith(refreshInterval: interval));
   }

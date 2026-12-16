@@ -300,7 +300,7 @@ void main() {
       );
 
       expect(snapshot.estimatedCost, 0.0);
-      expect(snapshot.statusMessage, contains('Management key'));
+      expect(snapshot.statusMessage, 'Connected');
     });
   });
 }

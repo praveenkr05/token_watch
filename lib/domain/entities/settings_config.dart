@@ -7,6 +7,8 @@ class SettingsConfig {
   final Map<ProviderId, bool> enabledProviders;
   final Map<ProviderId, bool> perProviderAlerts;
   final Map<ProviderId, double> monthlyBudgetsUsd;
+  final Map<ProviderId, double> quotaThresholdsPercent;
+  final String preferredCurrency;
   final Duration refreshInterval;
   final Duration ttl;
   final bool autoRefreshEnabled;
@@ -20,6 +22,8 @@ class SettingsConfig {
     required this.enabledProviders,
     this.perProviderAlerts = const {},
     this.monthlyBudgetsUsd = const {},
+    this.quotaThresholdsPercent = const {},
+    this.preferredCurrency = 'USD',
     required this.refreshInterval,
     required this.ttl,
     this.autoRefreshEnabled = true,
@@ -41,6 +45,8 @@ class SettingsConfig {
       enabledProviders: enabled,
       perProviderAlerts: alerts,
       monthlyBudgetsUsd: const {},
+      quotaThresholdsPercent: const {},
+      preferredCurrency: 'USD',
       refreshInterval: const Duration(minutes: 5),
       ttl: const Duration(minutes: 5),
       autoRefreshEnabled: true,
@@ -60,10 +66,17 @@ class SettingsConfig {
     return (b != null && b > 0) ? b : null;
   }
 
+  double? quotaThresholdPercentFor(ProviderId id) {
+    final pct = quotaThresholdsPercent[id];
+    return (pct != null && pct > 0) ? pct : null;
+  }
+
   SettingsConfig copyWith({
     Map<ProviderId, bool>? enabledProviders,
     Map<ProviderId, bool>? perProviderAlerts,
     Map<ProviderId, double>? monthlyBudgetsUsd,
+    Map<ProviderId, double>? quotaThresholdsPercent,
+    String? preferredCurrency,
     Duration? refreshInterval,
     Duration? ttl,
     bool? autoRefreshEnabled,
@@ -77,6 +90,9 @@ class SettingsConfig {
       enabledProviders: enabledProviders ?? this.enabledProviders,
       perProviderAlerts: perProviderAlerts ?? this.perProviderAlerts,
       monthlyBudgetsUsd: monthlyBudgetsUsd ?? this.monthlyBudgetsUsd,
+      quotaThresholdsPercent:
+          quotaThresholdsPercent ?? this.quotaThresholdsPercent,
+      preferredCurrency: preferredCurrency ?? this.preferredCurrency,
       refreshInterval: refreshInterval ?? this.refreshInterval,
       ttl: ttl ?? this.ttl,
       autoRefreshEnabled: autoRefreshEnabled ?? this.autoRefreshEnabled,
@@ -93,6 +109,9 @@ class SettingsConfig {
         'enabledProviders': enabledProviders.map((k, v) => MapEntry(k.id, v)),
         'perProviderAlerts': perProviderAlerts.map((k, v) => MapEntry(k.id, v)),
         'monthlyBudgetsUsd': monthlyBudgetsUsd.map((k, v) => MapEntry(k.id, v)),
+        'quotaThresholdsPercent':
+            quotaThresholdsPercent.map((k, v) => MapEntry(k.id, v)),
+        'preferredCurrency': preferredCurrency,
         'refreshIntervalMinutes': refreshInterval.inMinutes,
         'ttlMinutes': ttl.inMinutes,
         'autoRefreshEnabled': autoRefreshEnabled,
@@ -142,6 +161,18 @@ class SettingsConfig {
       }
     }
 
+    final quotaThresholds = <ProviderId, double>{};
+    final rawQuotas = json['quotaThresholdsPercent'];
+    if (rawQuotas is Map) {
+      for (final e in rawQuotas.entries) {
+        final match = ProviderId.values.where((p) => p.id == e.key);
+        if (match.isNotEmpty && e.value is num) {
+          final val = (e.value as num).toDouble();
+          if (val > 0 && val <= 100) quotaThresholds[match.first] = val;
+        }
+      }
+    }
+
     final themeIdx = (json['themeModeIndex'] as int? ?? 0)
         .clamp(0, ThemeMode.values.length - 1);
 
@@ -149,6 +180,9 @@ class SettingsConfig {
       enabledProviders: enabled,
       perProviderAlerts: alerts,
       monthlyBudgetsUsd: budgets,
+      quotaThresholdsPercent: quotaThresholds,
+      preferredCurrency:
+          (json['preferredCurrency'] as String?)?.toUpperCase() ?? 'USD',
       refreshInterval: Duration(
           minutes: (json['refreshIntervalMinutes'] as int? ?? 5).clamp(1, 60)),
       ttl: Duration(minutes: (json['ttlMinutes'] as int? ?? 5).clamp(1, 60)),

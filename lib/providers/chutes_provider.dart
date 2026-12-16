@@ -29,6 +29,7 @@ class ChutesProvider extends ProviderAdapter {
     supportsModelBreakdown: false,
     supportsRateLimits: true,
     supportsResetTimestamp: false,
+    isFixedPlan: true,
     accountTypeDescription: 'Chutes AI API key (cpk_...).',
     limitationNote:
         'Reads subscription usage and quota limits from api.chutes.ai.',

@@ -266,7 +266,7 @@ class ProviderCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${(budgetPercent * 100).toStringAsFixed(0)}% of \$${monthlyBudgetUsd!.toStringAsFixed(0)} budget',
+                        '${(budgetPercent * 100).toStringAsFixed(0)}% of ${TokenDateUtils.formatCost(monthlyBudgetUsd, currency: snap.currency)} budget',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: budgetLevel.color,
                         ),

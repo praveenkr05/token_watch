@@ -223,9 +223,9 @@ class OpenRouterProvider extends ProviderAdapter {
 
     final effectiveCost = monthlySpend ?? totalUsage;
     final effectiveStatus = statusNote ??
-        ((effectiveCost == null || effectiveCost == 0) && totalTokens == null
-            ? 'Connected (\$0.00 spend; token counts require Management key).'
-            : 'Live OpenRouter telemetry connected.');
+        (totalTokens != null && totalTokens > 0
+            ? '$totalTokens tokens${requestCount != null ? ' • $requestCount reqs' : ''}'
+            : 'Connected');
 
     return ProviderSnapshot(
       providerId: ProviderId.openrouter,
