@@ -1,4 +1,5 @@
 name: PR Workflow
+run-name: PR Workflow
 on:
   pull_request:
     branches: [ '**' ]

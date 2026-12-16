@@ -1,5 +1,5 @@
 name: Snapshot Workflow
-run-name: Snapshot Workflow — ${{ github.ref_name }}
+run-name: Snapshot Workflow
 on:
   push:
     branches: [ '**' ] # Triggers on every commit to any branch

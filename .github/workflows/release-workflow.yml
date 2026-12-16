@@ -1,4 +1,5 @@
 name: Release Workflow
+run-name: Release Workflow
 on:
   workflow_dispatch:
     inputs:
