@@ -25,6 +25,9 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Configure Flutter JDK
+        run: flutter config --jdk-dir="$JAVA_HOME"
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -78,6 +81,9 @@ jobs:
         with:
           channel: stable
           cache: true
+
+      - name: Configure Flutter JDK
+        run: flutter config --jdk-dir="$JAVA_HOME"
 
       - name: Install dependencies
         run: flutter pub get
