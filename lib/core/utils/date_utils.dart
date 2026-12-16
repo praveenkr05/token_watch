@@ -49,9 +49,20 @@ class TokenDateUtils {
     return count.toString();
   }
 
+  static String currencySymbol(String currency) {
+    return switch (currency.toUpperCase()) {
+      'USD' => '\$',
+      'EUR' => '€',
+      'GBP' => '£',
+      'INR' => '₹',
+      'CNY' || 'JPY' => '¥',
+      _ => '$currency ',
+    };
+  }
+
   static String formatCost(double? cost, {String currency = 'USD'}) {
     if (cost == null) return 'N/A';
-    final symbol = currency == 'USD' ? '\$' : '$currency ';
+    final symbol = currencySymbol(currency);
     if (cost == 0) return '${symbol}0.00';
     if (cost < 0.01) return '$symbol${cost.toStringAsFixed(4)}';
     return '$symbol${cost.toStringAsFixed(2)}';

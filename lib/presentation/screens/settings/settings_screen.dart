@@ -135,6 +135,30 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.payments_outlined),
+                title: const Text('Budget Currency'),
+                subtitle: Text(
+                    'Default currency for spend caps (${settings.preferredCurrency})'),
+                trailing: DropdownButton<String>(
+                  value: settings.preferredCurrency,
+                  underline: const SizedBox.shrink(),
+                  items: const [
+                    DropdownMenuItem(value: 'USD', child: Text('USD (\$)')),
+                    DropdownMenuItem(value: 'EUR', child: Text('EUR (€)')),
+                    DropdownMenuItem(value: 'GBP', child: Text('GBP (£)')),
+                    DropdownMenuItem(value: 'INR', child: Text('INR (₹)')),
+                    DropdownMenuItem(value: 'CNY', child: Text('CNY (¥)')),
+                    DropdownMenuItem(value: 'JPY', child: Text('JPY (¥)')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      settingsNotifier.setPreferredCurrency(v);
+                    }
+                  },
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.lg),

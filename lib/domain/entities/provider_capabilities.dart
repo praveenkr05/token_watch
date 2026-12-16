@@ -25,6 +25,7 @@ class ProviderCapabilities {
   final bool supportsModelBreakdown;
   final bool supportsRateLimits;
   final bool supportsResetTimestamp;
+  final bool isFixedPlan;
   final String accountTypeDescription;
   final String limitationNote;
   final List<CredentialFieldSpec> credentialFields;
@@ -36,6 +37,7 @@ class ProviderCapabilities {
     this.supportsModelBreakdown = false,
     this.supportsRateLimits = false,
     this.supportsResetTimestamp = false,
+    this.isFixedPlan = false,
     required this.accountTypeDescription,
     required this.limitationNote,
     required this.credentialFields,

@@ -326,45 +326,65 @@ class ProviderDetailScreen extends ConsumerWidget {
 
             // Connection, Budget & Limitations Section
             const SizedBox(height: AppSpacing.lg),
-            const SectionHeader(title: 'Monthly Spend Budget'),
+            SectionHeader(
+              title: (descriptor?.capabilities.isFixedPlan ?? false)
+                  ? 'Plan Quota Alert'
+                  : 'Monthly Spend Budget',
+            ),
             const SizedBox(height: AppSpacing.xs),
-            TokenGlassCard(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          settings.monthlyBudgetFor(_providerId) != null
-                              ? '\$${settings.monthlyBudgetFor(_providerId)!.toStringAsFixed(2)} / month'
-                              : 'No monthly budget set',
-                          style: theme.textTheme.titleSmall,
+            Builder(
+              builder: (context) {
+                final isFixedPlan =
+                    descriptor?.capabilities.isFixedPlan ?? false;
+                final activeCurrency =
+                    snapshot?.currency ?? settings.preferredCurrency;
+                final budgetVal = settings.monthlyBudgetFor(_providerId);
+                final quotaPct = settings.quotaThresholdPercentFor(_providerId);
+                return TokenGlassCard(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isFixedPlan
+                                  ? 'Alert at ${(quotaPct ?? settings.alertThreshold * 100).round()}% of plan quota'
+                                  : (budgetVal != null
+                                      ? '${TokenDateUtils.formatCost(budgetVal, currency: activeCurrency)} / month'
+                                      : 'No monthly budget set'),
+                              style: theme.textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              isFixedPlan
+                                  ? 'Fixed-plan usage alerts trigger by quota %.'
+                                  : 'Alerts at ${(settings.alertThreshold * 100).round()}% of cap ($activeCurrency).',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Triggers alerts at ${(settings.alertThreshold * 100).round()}% when spend is reported.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
+                      ),
+                      TextButton(
+                        onPressed: () => _showBudgetDialog(
+                          context,
+                          ref,
+                          isFixedPlan ? quotaPct : budgetVal,
+                          isFixedPlan: isFixedPlan,
+                          currency: activeCurrency,
                         ),
-                      ],
-                    ),
+                        child: Text(
+                          (isFixedPlan ? quotaPct != null : budgetVal != null)
+                              ? 'Edit'
+                              : (isFixedPlan ? 'Set %' : 'Set Budget'),
+                        ),
+                      ),
+                    ],
                   ),
-                  TextButton(
-                    onPressed: () => _showBudgetDialog(
-                      context,
-                      ref,
-                      settings.monthlyBudgetFor(_providerId),
-                    ),
-                    child: Text(
-                      settings.monthlyBudgetFor(_providerId) != null
-                          ? 'Edit'
-                          : 'Set Budget',
-                    ),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
             const SizedBox(height: AppSpacing.lg),
             const SectionHeader(title: 'Connection & Capabilities'),
@@ -421,26 +441,35 @@ class ProviderDetailScreen extends ConsumerWidget {
   Future<void> _showBudgetDialog(
     BuildContext context,
     WidgetRef ref,
-    double? currentBudget,
-  ) async {
+    double? currentValue, {
+    required bool isFixedPlan,
+    required String currency,
+  }) async {
     final controller = TextEditingController(
-      text: currentBudget != null ? currentBudget.toStringAsFixed(0) : '',
+      text: currentValue != null ? currentValue.toStringAsFixed(0) : '',
     );
+    final symbol = TokenDateUtils.currencySymbol(currency);
     final result = await showDialog<double?>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('${_providerId.displayName} Monthly Budget'),
+        title: Text(
+          isFixedPlan
+              ? '${_providerId.displayName} Quota Alert (%)'
+              : '${_providerId.displayName} Monthly Budget',
+        ),
         content: TextField(
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Monthly cap (USD)',
-            hintText: 'e.g. 50',
-            prefixText: '\$ ',
+          decoration: InputDecoration(
+            labelText:
+                isFixedPlan ? 'Alert threshold (%)' : 'Monthly cap ($currency)',
+            hintText: isFixedPlan ? 'e.g. 85' : 'e.g. 50',
+            prefixText: isFixedPlan ? null : '$symbol ',
+            suffixText: isFixedPlan ? '%' : null,
           ),
         ),
         actions: [
-          if (currentBudget != null)
+          if (currentValue != null)
             TextButton(
               onPressed: () => Navigator.pop(ctx, 0.0),
               child: const Text('Clear'),
@@ -462,9 +491,18 @@ class ProviderDetailScreen extends ConsumerWidget {
     controller.dispose();
     if (!context.mounted) return;
     if (result != null) {
-      await ref
-          .read(settingsNotifierProvider.notifier)
-          .setMonthlyBudget(_providerId, result <= 0 ? null : result);
+      final notifier = ref.read(settingsNotifierProvider.notifier);
+      if (isFixedPlan) {
+        await notifier.setQuotaThresholdPercent(
+          _providerId,
+          result <= 0 ? null : result,
+        );
+      } else {
+        await notifier.setMonthlyBudget(
+          _providerId,
+          result <= 0 ? null : result,
+        );
+      }
     }
   }
 }
@@ -701,7 +739,10 @@ class _ProviderSpendHeroCard extends StatelessWidget {
                   children: [
                     Text(
                       spend != null
-                          ? TokenDateUtils.formatCost(spend)
+                          ? TokenDateUtils.formatCost(
+                              spend,
+                              currency: snapshot.currency,
+                            )
                           : TokenDateUtils.formatCompactTokens(tokens),
                       style: theme.textTheme.displaySmall?.copyWith(
                         color: Colors.white,
@@ -710,7 +751,7 @@ class _ProviderSpendHeroCard extends StatelessWidget {
                     if (hasBudget && spend != null) ...[
                       const SizedBox(width: 6),
                       Text(
-                        '/ \$${monthlyBudget!.toStringAsFixed(0)}',
+                        '/ ${TokenDateUtils.formatCost(monthlyBudget, currency: snapshot.currency)}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: Colors.white.withValues(alpha: 0.65),
                         ),

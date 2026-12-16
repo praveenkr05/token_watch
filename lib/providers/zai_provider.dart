@@ -30,6 +30,7 @@ class ZaiProvider extends ProviderAdapter {
     supportsModelBreakdown: false,
     supportsRateLimits: false,
     supportsResetTimestamp: true,
+    isFixedPlan: true,
     accountTypeDescription: 'z.ai / Zhipu GLM API key.',
     limitationNote:
         'Queries quota limits and reset times via /api/monitor/usage/quota/limit.',
