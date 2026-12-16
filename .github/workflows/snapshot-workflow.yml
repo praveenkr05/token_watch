@@ -40,10 +40,10 @@ jobs:
       - name: Run Tests with Coverage
         run: flutter test --coverage
 
-      - name: Build Android Release APK (Direct Install)
+      - name: Build Android Release APK 
         run: flutter build apk --release
 
-      - name: Build Android App Bundle (Play Store)
+      - name: Build Android App Bundle
         run: flutter build appbundle --release
 
       - name: Upload Android APK Artifact
