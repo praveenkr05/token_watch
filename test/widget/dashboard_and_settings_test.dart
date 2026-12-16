@@ -147,11 +147,41 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('APPEARANCE'), findsOneWidget);
-    expect(find.text('REFRESH & SYNCHRONIZATION'), findsOneWidget);
+    expect(find.text('PROVIDERS & KEYS'), findsOneWidget);
 
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
 
     verify(() => mockSettingsRepo.saveSettings(any())).called(greaterThan(0));
+
+    await tester.scrollUntilVisible(
+      find.text('REFRESH & SYNCHRONIZATION'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('REFRESH & SYNCHRONIZATION'), findsOneWidget);
+  });
+
+  testWidgets('ProvidersScreen hides disabled providers', (tester) async {
+    when(() => mockSettingsRepo.getSettings()).thenAnswer(
+      (_) async => SettingsConfig.defaultConfig().copyWith(
+        enabledProviders: const {
+          ProviderId.openai: true,
+          ProviderId.anthropic: false,
+          ProviderId.google: true,
+          ProviderId.copilot: false,
+          ProviderId.openrouter: false,
+          ProviderId.deepseek: false,
+        },
+      ),
+    );
+
+    await tester.pumpWidget(wrapWithProviders(const ProvidersScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('OpenAI'), findsOneWidget);
+    expect(find.text('Google'), findsOneWidget);
+    expect(find.text('Anthropic'), findsNothing);
+    expect(find.text('Copilot'), findsNothing);
   });
 }

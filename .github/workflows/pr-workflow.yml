@@ -58,6 +58,7 @@ jobs:
 
   build-ios:
     name: iOS Build Verification
+    if: false # Skipped for now; Android-only deployment (enable when iOS is needed)
     runs-on: macos-latest
 
     steps:

@@ -6,8 +6,10 @@ import 'package:token_watch/core/constants/app_spacing.dart';
 import 'package:token_watch/domain/entities/provider_id.dart';
 import 'package:token_watch/domain/entities/settings_config.dart';
 import 'package:token_watch/presentation/providers/analytics_provider.dart';
+import 'package:token_watch/presentation/providers/api_keys_provider.dart';
 import 'package:token_watch/presentation/providers/settings_provider.dart';
 import 'package:token_watch/presentation/providers/usage_provider.dart';
+import 'package:token_watch/presentation/widgets/common/provider_icon.dart';
 import 'package:token_watch/presentation/widgets/common/settings_section.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -18,6 +20,7 @@ class SettingsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final settings = ref.watch(settingsNotifierProvider);
     final settingsNotifier = ref.read(settingsNotifierProvider.notifier);
+    final apiKeysState = ref.watch(apiKeysNotifierProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -132,6 +135,58 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+
+          // Providers & Keys
+          SettingsSection(
+            title: 'Providers & Keys',
+            children: [
+              for (final id in ProviderId.values)
+                Builder(
+                  builder: (context) {
+                    final isEnabled = settings.isProviderEnabled(id);
+                    final isConfigured = apiKeysState.isConfigured(id);
+                    final masked = apiKeysState.maskedKeyFor(id);
+                    return ListTile(
+                      leading: ProviderIcon(providerId: id, radius: 16),
+                      title: Text(id.displayName),
+                      subtitle: Text(
+                        !isEnabled
+                            ? 'Hidden in app'
+                            : (isConfigured
+                                ? (masked ?? 'Key configured')
+                                : 'Enabled • No API key'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Tooltip(
+                            message: 'Configure ${id.displayName} API key',
+                            child: TextButton(
+                              onPressed: () =>
+                                  context.push('/providers/connect/${id.id}'),
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                              ),
+                              child: Text(isConfigured ? 'Key' : 'Add Key'),
+                            ),
+                          ),
+                          Switch(
+                            value: isEnabled,
+                            onChanged: (v) =>
+                                settingsNotifier.toggleProvider(id, v),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
