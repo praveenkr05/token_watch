@@ -16,7 +16,7 @@ const String _hiveKeyStorageKey = 'token_watch_hive_aes_key';
 Future<HiveAesCipher?> _loadOrCreateHiveCipher() async {
   try {
     const storage = FlutterSecureStorage(
-      aOptions: AndroidOptions(encryptedSharedPreferences: true),
+      aOptions: AndroidOptions(),
       iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
     );
     var encodedKey = await storage.read(key: _hiveKeyStorageKey);

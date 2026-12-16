@@ -31,7 +31,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           flutter analyze --no-fatal-infos
-          dart format --set-exit-if-changed lib/ test/
+          dart format --output=none --set-exit-if-changed lib/ test/
           # Check for outdated/vulnerable packages
           flutter pub outdated
           # Optional: Add Snyk/Trivy here for deeper CVE scanning

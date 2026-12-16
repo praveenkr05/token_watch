@@ -15,7 +15,7 @@ final hiveDatasourceProvider = Provider<HiveDatasource>((ref) {
 });
 
 final _secureStorage = const FlutterSecureStorage(
-  aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  aOptions: AndroidOptions(),
   iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
 );
 
