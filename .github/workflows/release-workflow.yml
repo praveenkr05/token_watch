@@ -51,6 +51,9 @@ jobs:
           distribution: temurin
           java-version: '25'
 
+      - name: Configure Flutter JDK
+        run: flutter config --jdk-dir="$JAVA_HOME"
+
       - name: Install dependencies
         run: flutter pub get
 
