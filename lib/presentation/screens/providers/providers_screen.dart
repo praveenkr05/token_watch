@@ -291,7 +291,6 @@ class _AvailableProviderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final caps = descriptor?.capabilities;
 
     return TokenGlassCard(
@@ -329,13 +328,6 @@ class _AvailableProviderTile extends StatelessWidget {
           ),
           if (caps != null) ...[
             const SizedBox(height: AppSpacing.sm),
-            Text(
-              caps.accountTypeDescription,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
             Wrap(
               spacing: 6,
               runSpacing: 6,

@@ -69,7 +69,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.token_rounded, color: cs.primary, size: 22),
+                      Image.asset(
+                        'assets/images/token_watch_logo.png',
+                        width: 26,
+                        height: 26,
+                        fit: BoxFit.contain,
+                      ),
                       const SizedBox(width: 8),
                       Text('Token Watch', style: theme.textTheme.titleMedium),
                     ],
