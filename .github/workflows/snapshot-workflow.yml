@@ -2,17 +2,73 @@ name: Snapshot Workflow
 run-name: Snapshot Workflow — ${{ github.ref_name }}
 on:
   push:
-    branches: [ '**' ] # Triggers on every commit to any branch
+    branches: [ '**' ]
 
 jobs:
-  snapshot-pipeline:
-    name: Snapshot CI (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    
+  validate-and-build-android:
+    name: Validate, Test & Build Android Packages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Verify Formatting
+        run: dart format --output=none --set-exit-if-changed lib/ test/
+
+      - name: Static Analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Tests with Coverage
+        run: flutter test --coverage
+
+      - name: Build Android Release APK (Direct Install)
+        run: flutter build apk --release
+
+      - name: Build Android App Bundle (Play Store)
+        run: flutter build appbundle --release
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: token-watch-android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+
+      - name: Upload Android Play Store AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: token-watch-android-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+      - name: Upload Coverage Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: token-watch-coverage
+          path: coverage/
+          retention-days: 14
+
+  build-ios:
+    name: Build iOS Deployment Package
+    runs-on: macos-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,27 +82,19 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      # Run code quality & security checks (Ubuntu only to save macOS time)
-      - name: Code Quality & Security Analysis
-        if: matrix.os == 'ubuntu-latest'
+      - name: Build iOS Release (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package iOS IPA
         run: |
-          flutter analyze --no-fatal-infos
-          dart format --output=none --set-exit-if-changed lib/ test/
-          # Check for outdated/vulnerable packages
-          flutter pub outdated
-          # Optional: Add Snyk/Trivy here for deeper CVE scanning
+          cd build/ios/iphoneos
+          mkdir -p Payload
+          cp -r Runner.app Payload/
+          zip -r ../TokenWatch-unsigned.ipa Payload
 
-      - name: Run Tests
-        if: matrix.os == 'ubuntu-latest'
-        run: flutter test --coverage
-
-      - name: Build Android
-        if: matrix.os == 'ubuntu-latest'
-        run: flutter build apk --debug
-
-      - name: Build iOS
-        if: matrix.os == 'macos-latest'
-        run: flutter build ios --debug --no-codesign
-
-      - name: Verify Build Artifacts
-        run: ls -R build/
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: token-watch-ios-ipa
+          path: build/ios/TokenWatch-unsigned.ipa
+          retention-days: 30
