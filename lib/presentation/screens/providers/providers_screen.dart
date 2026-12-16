@@ -216,7 +216,11 @@ class _ProvidersScreenState extends ConsumerState<ProvidersScreen> {
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
               child: Center(
                 child: Text(
-                  'No providers match "$_query"',
+                  _query.trim().isNotEmpty
+                      ? 'No providers match "${_query.trim()}"'
+                      : (_filter == _ProviderFilter.connected
+                          ? 'No connected providers yet'
+                          : 'All enabled providers are connected'),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: cs.onSurfaceVariant,
                   ),
