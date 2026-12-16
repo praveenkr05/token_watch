@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:token_watch/domain/entities/provider_id.dart';
 
 /// Distinct provider mark with subtle brand tint and custom vector brand logo.

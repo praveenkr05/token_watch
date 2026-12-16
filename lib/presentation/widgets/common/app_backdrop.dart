@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Soft mist atmospheric backdrop with subtle mint-emerald ambient glow
 /// behind Liquid Glass cards.

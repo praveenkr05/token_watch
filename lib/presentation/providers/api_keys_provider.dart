@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:token_watch/data/datasources/local/secure_storage_datasource.dart';
 import 'package:token_watch/data/errors.dart';
 import 'package:token_watch/domain/engine/provider_registry.dart';

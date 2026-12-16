@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'provider_id.dart';
 
 /// Immutable domain settings for the Token Watch application.

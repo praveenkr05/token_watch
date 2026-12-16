@@ -1,6 +1,6 @@
 // ignore: unnecessary_import
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:token_watch/domain/entities/provider_capabilities.dart';
 import 'package:token_watch/domain/entities/provider_id.dart';
 import 'package:token_watch/domain/entities/source_mode.dart';

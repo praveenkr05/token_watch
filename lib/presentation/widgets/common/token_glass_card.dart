@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:token_watch/core/constants/app_spacing.dart';
 
 /// Liquid Glass container with backdrop blur, translucent frosted fill,

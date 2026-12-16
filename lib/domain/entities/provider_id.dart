@@ -1,5 +1,5 @@
 // Domain enum for supported provider identifiers with metadata
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum ProviderId {
   openai("openai", "OpenAI"),

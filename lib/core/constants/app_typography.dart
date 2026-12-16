@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Typography scale with crisp hierarchy and tabular numerals for metrics.
 class AppTypography {
