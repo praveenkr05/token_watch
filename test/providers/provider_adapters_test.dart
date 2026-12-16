@@ -10,6 +10,7 @@ import 'package:token_watch/domain/entities/provider_id.dart';
 import 'package:token_watch/domain/entities/source_mode.dart';
 import 'package:token_watch/providers/chutes_provider.dart';
 import 'package:token_watch/providers/moonshot_provider.dart';
+import 'package:token_watch/providers/openrouter_provider.dart';
 import 'package:token_watch/providers/providers.dart';
 import 'package:token_watch/providers/xai_provider.dart';
 import 'package:token_watch/providers/zai_provider.dart';
@@ -206,6 +207,100 @@ void main() {
       expect(snapshot.monthlyLimit, 1000);
       expect(snapshot.rateLimitRemaining, 850);
       expect(snapshot.statusMessage, contains('Plan: Pro'));
+    });
+  });
+
+  group('OpenRouterProvider', () {
+    test('parses /activity tokens and models even when cost is 0', () async {
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/key')) {
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'usage_monthly': 0.0,
+                'usage': 0.0,
+                'is_free_tier': true
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/credits')) {
+          return http.Response(
+            jsonEncode({
+              'data': {'total_credits': 0.0, 'total_usage': 0.0},
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/activity')) {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {
+                  'date': '2026-12-15',
+                  'model': 'meta-llama/llama-3.3-70b-instruct:free',
+                  'prompt_tokens': 2500000,
+                  'completion_tokens': 1170000,
+                  'reasoning_tokens': 0,
+                  'requests': 420,
+                  'usage': 0.0,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final provider = OpenRouterProvider(client: client);
+      final snapshot = await provider.fetch(
+        const FetchContext(
+          providerId: ProviderId.openrouter,
+          sourceMode: SourceMode.api,
+          credentials: {'api_key': 'sk-or-mgmt'},
+        ),
+      );
+
+      expect(snapshot.inputTokens, 2500000);
+      expect(snapshot.outputTokens, 1170000);
+      expect(snapshot.requestCount, 420);
+      expect(snapshot.estimatedCost, 0.0);
+      expect(snapshot.modelBreakdown, hasLength(1));
+    });
+
+    test('falls back cleanly when /activity returns 403 for standard key',
+        () async {
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/key')) {
+          return http.Response(
+            jsonEncode({
+              'data': {'usage_monthly': 0.0, 'is_free_tier': true},
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/credits')) {
+          return http.Response('Forbidden', 403);
+        }
+        if (request.url.path.endsWith('/activity')) {
+          return http.Response('Management key required', 403);
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final provider = OpenRouterProvider(client: client);
+      final snapshot = await provider.fetch(
+        const FetchContext(
+          providerId: ProviderId.openrouter,
+          sourceMode: SourceMode.api,
+          credentials: {'api_key': 'sk-or-v1-standard'},
+        ),
+      );
+
+      expect(snapshot.estimatedCost, 0.0);
+      expect(snapshot.statusMessage, contains('Management key'));
     });
   });
 }

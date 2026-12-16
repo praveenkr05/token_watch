@@ -233,11 +233,14 @@ class AnalyticsScreen extends ConsumerWidget {
 
             if (!summary.hasData) ...[
               const SizedBox(height: AppSpacing.lg),
-              const TokenEmptyState(
+              TokenEmptyState(
                 icon: Icons.bar_chart_rounded,
-                title: 'No historical usage in this range',
-                subtitle:
-                    'Connect a provider with usage reporting and sync to populate historical charts and cost breakdowns.',
+                title: summary.hasSyncedProviders
+                    ? 'No billable or token history in range'
+                    : 'No historical usage in this range',
+                subtitle: summary.hasSyncedProviders
+                    ? 'Synced providers reported \$0.00 spend or balance-only metrics. Token history requires an OpenRouter Management key or OpenAI/Anthropic Admin key.'
+                    : 'Connect a provider with usage reporting and sync to populate historical charts and cost breakdowns.',
               ),
             ] else ...[
               // Top Summary Cards (natural height, zero overflow)

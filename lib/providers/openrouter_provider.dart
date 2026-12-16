@@ -23,22 +23,21 @@ class OpenRouterProvider extends ProviderAdapter {
   ProviderId get id => ProviderId.openrouter;
 
   static const ProviderCapabilities providerCapabilities = ProviderCapabilities(
-    supportsTokenUsage: false,
+    supportsTokenUsage: true,
     supportsCostReporting: true,
     supportsQuotaLimits: true,
-    supportsModelBreakdown: false,
+    supportsModelBreakdown: true,
     supportsRateLimits: false,
     supportsResetTimestamp: false,
-    accountTypeDescription:
-        'OpenRouter API Key (sk-or-...) with full real-time USD spend and credit balance telemetry.',
+    accountTypeDescription: 'OpenRouter API Key (sk-or-...) or Management Key.',
     limitationNote:
-        'OpenRouter exposes real-time daily, weekly, monthly, and total USD spend plus remaining key credit limits via /api/v1/key and /api/v1/credits.',
+        'Standard keys report USD spend and credit limits (/key, /credits). Token & model history (/activity) requires an OpenRouter Management key.',
     credentialFields: [
       CredentialFieldSpec(
         key: 'api_key',
         label: 'OpenRouter API Key',
         hint: 'sk-or-v1-...',
-        helperText: 'Standard OpenRouter key; no admin role required.',
+        helperText: 'Standard key for spend, or Management key for tokens.',
       ),
     ],
   );
@@ -164,24 +163,85 @@ class OpenRouterProvider extends ProviderAdapter {
       }
     } catch (_) {}
 
+    // Best-effort token & model activity (available with OpenRouter Management keys)
+    int? inputTokens;
+    int? outputTokens;
+    int? requestCount;
+    final modelBreakdown = <String, ModelUsage>{};
+    try {
+      final activityRes = await ProviderHttpHelper.getWithRetry(
+        _client,
+        Uri.parse('$_baseUrl/activity'),
+        headers: headers,
+      );
+      if (activityRes.statusCode == 200) {
+        final activityJson = ProviderHttpHelper.decodeJsonObject(activityRes);
+        final rows = activityJson['data'];
+        if (rows is List && rows.isNotEmpty) {
+          int inSum = 0;
+          int outSum = 0;
+          int reqSum = 0;
+          for (final item in rows) {
+            if (item is! Map) continue;
+            final promptTok = (item['prompt_tokens'] as num?)?.toInt() ?? 0;
+            final compTok = (item['completion_tokens'] as num?)?.toInt() ?? 0;
+            final reasonTok = (item['reasoning_tokens'] as num?)?.toInt() ?? 0;
+            final reqs = (item['requests'] as num?)?.toInt() ?? 0;
+            final rowCost = (item['usage'] as num?)?.toDouble();
+            final modelName = item['model']?.toString() ?? 'unknown';
+
+            inSum += promptTok;
+            outSum += compTok + reasonTok;
+            reqSum += reqs;
+
+            final prev = modelBreakdown[modelName];
+            modelBreakdown[modelName] = ModelUsage(
+              model: modelName,
+              inputTokens: (prev?.inputTokens ?? 0) + promptTok,
+              outputTokens: (prev?.outputTokens ?? 0) + compTok + reasonTok,
+              requests: (prev?.requests ?? 0) + reqs,
+              cost:
+                  rowCost != null ? (prev?.cost ?? 0.0) + rowCost : prev?.cost,
+            );
+          }
+          inputTokens = inSum;
+          outputTokens = outSum;
+          requestCount = reqSum;
+        }
+      }
+    } catch (_) {}
+
     // Represent credit usage in cents for limit progress when credit cap exists
     final int? usedCents =
         totalUsage != null ? (totalUsage * 100).round() : null;
     final int? limitCents = totalCredits != null && totalCredits > 0
         ? (totalCredits * 100).round()
         : null;
+    final int? totalTokens = (inputTokens != null || outputTokens != null)
+        ? (inputTokens ?? 0) + (outputTokens ?? 0)
+        : null;
+
+    final effectiveCost = monthlySpend ?? totalUsage;
+    final effectiveStatus = statusNote ??
+        ((effectiveCost == null || effectiveCost == 0) && totalTokens == null
+            ? 'Connected (\$0.00 spend; token counts require Management key).'
+            : 'Live OpenRouter telemetry connected.');
 
     return ProviderSnapshot(
       providerId: ProviderId.openrouter,
-      monthlyUsed: usedCents,
+      monthlyUsed: limitCents != null ? usedCents : totalTokens,
       monthlyLimit: limitCents,
+      inputTokens: inputTokens,
+      outputTokens: outputTokens,
+      requestCount: requestCount,
+      modelBreakdown: modelBreakdown,
       fetchedAt: DateTime.now(),
       sourceUsed: 'api',
-      estimatedCost: monthlySpend ?? totalUsage,
+      estimatedCost: effectiveCost,
       costIsEstimated: false,
       currency: 'USD',
       freshness: DataFreshness.live,
-      statusMessage: statusNote ?? 'Live OpenRouter spend telemetry connected.',
+      statusMessage: effectiveStatus,
     );
   }
 

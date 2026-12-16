@@ -36,6 +36,7 @@ class AnalyticsSummary {
   final int peakTokens;
   final double? periodDeltaPercent;
   final String? anomalyMessage;
+  final List<ProviderId> syncedProviders;
 
   const AnalyticsSummary({
     this.totalTokens = 0,
@@ -54,13 +55,17 @@ class AnalyticsSummary {
     this.peakTokens = 0,
     this.periodDeltaPercent,
     this.anomalyMessage,
+    this.syncedProviders = const [],
   });
 
   bool get hasData =>
       totalTokens > 0 ||
       totalCost > 0 ||
       tokensByProvider.isNotEmpty ||
+      costByProvider.isNotEmpty ||
       dailySeries.isNotEmpty;
+
+  bool get hasSyncedProviders => syncedProviders.isNotEmpty;
 }
 
 class AnalyticsService {
@@ -130,7 +135,7 @@ class AnalyticsService {
       cachedTokens += s.cachedTokens ?? 0;
       totalRequests += s.requestCount ?? 0;
 
-      if (s.estimatedCost != null && s.estimatedCost! > 0) {
+      if (s.estimatedCost != null) {
         costByProvider[id] = s.estimatedCost!;
         totalCost += s.estimatedCost!;
         if (s.costIsEstimated) {
@@ -262,6 +267,7 @@ class AnalyticsService {
       peakTokens: peakTokens,
       periodDeltaPercent: periodDeltaPercent,
       anomalyMessage: anomalyMessage,
+      syncedProviders: latestByProvider.keys.toList(),
     );
   }
 

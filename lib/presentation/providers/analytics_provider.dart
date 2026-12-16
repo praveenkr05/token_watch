@@ -129,7 +129,24 @@ class AnalyticsNotifier extends StateNotifier<AnalyticsState> {
           start: todayStart.subtract(const Duration(days: 89)),
           end: now,
         ),
-      AnalyticsPeriod.custom => customRange ?? state.dateRange,
+      AnalyticsPeriod.custom => customRange != null
+          ? DateTimeRange(
+              start: DateTime(
+                customRange.start.year,
+                customRange.start.month,
+                customRange.start.day,
+              ),
+              end: DateTime(
+                customRange.end.year,
+                customRange.end.month,
+                customRange.end.day,
+                23,
+                59,
+                59,
+                999,
+              ),
+            )
+          : state.dateRange,
     };
 
     state = state.copyWith(selectedPeriod: period, dateRange: range);
