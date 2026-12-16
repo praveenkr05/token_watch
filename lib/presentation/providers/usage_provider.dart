@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:token_watch/data/errors.dart';
 import 'package:token_watch/domain/engine/fetch_orchestrator.dart';
 import 'package:token_watch/domain/engine/provider_engine.dart';

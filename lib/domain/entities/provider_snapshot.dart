@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'data_freshness.dart';
 import 'provider_id.dart';
 import 'usage_level.dart';

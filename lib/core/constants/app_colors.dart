@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Fintech-Editorial Mint & Forest palette inspired by minimalist banking
 /// and modern travel discovery apps.

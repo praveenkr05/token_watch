@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Smoothly animated linear progress bar for valid quota limits.
 class UsageProgressIndicator extends StatelessWidget {
