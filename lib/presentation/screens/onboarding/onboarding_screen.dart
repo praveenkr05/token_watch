@@ -21,21 +21,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   static const _pages = [
     _OnboardingStep(
       icon: Icons.insights_rounded,
-      title: 'Unified AI Observability',
+      title: 'Unified AI Telemetry',
       description:
-          'Monitor token consumption, API costs, and rate limits across OpenAI, Anthropic, Google Gemini, GitHub Copilot, OpenRouter, and DeepSeek in one calm workspace.',
+          'Track token usage, balances, and limits across your connected LLM providers in one place.',
     ),
     _OnboardingStep(
       icon: Icons.verified_user_outlined,
-      title: 'Local-Only Encrypted Storage',
+      title: 'On-Device Key Storage',
       description:
-          'Your API keys never leave your device except when querying official provider endpoints. Credentials are stored in iOS Keychain or Android Keystore.',
+          'API keys stay encrypted in Keychain or Keystore and only contact official provider endpoints.',
     ),
     _OnboardingStep(
       icon: Icons.fact_check_outlined,
-      title: 'Transparent & Accurate',
+      title: 'No Fabricated Metrics',
       description:
-          'Token Watch never fabricates usage or limits. Where a provider restricts metrics to Admin or Organization keys, we show exact capability status.',
+          'Only real API telemetry is shown. Unsupported or restricted endpoints are clearly labeled.',
     ),
   ];
 

@@ -172,77 +172,36 @@ class _ConnectProviderScreenState extends ConsumerState<ConnectProviderScreen> {
           : ListView(
               padding: AppSpacing.pagePadding,
               children: [
-                // Step 1: Identity & Capability Overview
+                // Compact Provider Header
                 TokenGlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          ProviderIcon(providerId: _providerId, radius: 20),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _providerId.displayName,
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                                Text(
-                                  'Encrypted locally via Keychain / Keystore',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
+                      ProviderIcon(providerId: _providerId, radius: 20),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _providerId.displayName,
+                              style: theme.textTheme.titleMedium,
                             ),
-                          ),
-                        ],
-                      ),
-                      if (caps != null) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          caps.accountTypeDescription,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.sm),
-                          decoration: BoxDecoration(
-                            color: cs.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusSm,
-                            ),
-                            border: Border.all(color: cs.outlineVariant),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.info_outline_rounded,
-                                size: 16,
+                            Text(
+                              'Keychain / Keystore encrypted',
+                              style: theme.textTheme.bodySmall?.copyWith(
                                 color: cs.onSurfaceVariant,
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  caps.limitationNote,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
 
-                // Step 2: Credential Fields
+                // Credentials & Actions (immediately accessible)
                 TokenGlassCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -280,8 +239,6 @@ class _ConnectProviderScreenState extends ConsumerState<ConnectProviderScreen> {
                         ),
                         const SizedBox(height: AppSpacing.md),
                       ],
-
-                      // Step 3: Test Connection
                       if (_validationResult != null) ...[
                         Container(
                           padding: const EdgeInsets.all(AppSpacing.sm),
@@ -360,6 +317,52 @@ class _ConnectProviderScreenState extends ConsumerState<ConnectProviderScreen> {
                     ],
                   ),
                 ),
+
+                // Provider Info & Limitations (below actions)
+                if (caps != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  TokenGlassCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          caps.accountTypeDescription,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Container(
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          decoration: BoxDecoration(
+                            color: cs.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(
+                              AppSpacing.radiusSm,
+                            ),
+                            border: Border.all(color: cs.outlineVariant),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.info_outline_rounded,
+                                size: 16,
+                                color: cs.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  caps.limitationNote,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
     );

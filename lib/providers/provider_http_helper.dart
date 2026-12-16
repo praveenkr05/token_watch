@@ -25,13 +25,37 @@ class ProviderHttpHelper {
     required Map<String, String> headers,
     Duration timeout = defaultTimeout,
     int maxRetries = 2,
+  }) =>
+      _executeWithRetry(
+        () => client.get(uri, headers: headers).timeout(timeout),
+        timeout: timeout,
+        maxRetries: maxRetries,
+      );
+
+  static Future<http.Response> postWithRetry(
+    http.Client client,
+    Uri uri, {
+    required Map<String, String> headers,
+    Object? body,
+    Duration timeout = defaultTimeout,
+    int maxRetries = 2,
+  }) =>
+      _executeWithRetry(
+        () => client.post(uri, headers: headers, body: body).timeout(timeout),
+        timeout: timeout,
+        maxRetries: maxRetries,
+      );
+
+  static Future<http.Response> _executeWithRetry(
+    Future<http.Response> Function() send, {
+    required Duration timeout,
+    required int maxRetries,
   }) async {
     int attempt = 0;
     while (true) {
       attempt++;
       try {
-        final response =
-            await client.get(uri, headers: headers).timeout(timeout);
+        final response = await send();
 
         if (response.statusCode == 429 && attempt <= maxRetries) {
           final retryAfter = _parseRetryAfter(response.headers);

@@ -7,7 +7,11 @@ enum ProviderId {
   google("google", "Google"),
   copilot("copilot", "Copilot"),
   openrouter("openrouter", "OpenRouter"),
-  deepseek("deepseek", "DeepSeek");
+  deepseek("deepseek", "DeepSeek"),
+  xai("xai", "xAI"),
+  moonshot("moonshot", "Moonshot"),
+  zai("zai", "z.ai"),
+  chutes("chutes", "Chutes");
 
   final String id;
   final String displayName;
@@ -24,6 +28,10 @@ enum ProviderId {
         copilot => const Color(0xFF6E46B4), // GitHub Copilot purple
         openrouter => const Color(0xFFFF6B35), // OpenRouter orange
         deepseek => const Color(0xFF4F46E5), // DeepSeek indigo
+        xai => const Color(0xFF71717A), // xAI slate
+        moonshot => const Color(0xFF0EA5E9), // Moonshot sky blue
+        zai => const Color(0xFF2563EB), // z.ai royal blue
+        chutes => const Color(0xFF14B8A6), // Chutes teal
       };
 
   /// First 1-2 letters to show in avatar when no logo is available.
@@ -34,6 +42,10 @@ enum ProviderId {
         copilot => 'C',
         openrouter => 'OR',
         deepseek => 'DS',
+        xai => 'X',
+        moonshot => 'MS',
+        zai => 'Z',
+        chutes => 'CH',
       };
 
   IconData get icon => switch (this) {
@@ -43,5 +55,9 @@ enum ProviderId {
         copilot => Icons.code_outlined,
         openrouter => Icons.route_outlined,
         deepseek => Icons.search_outlined,
+        xai => Icons.close_rounded,
+        moonshot => Icons.nightlight_round,
+        zai => Icons.bolt_rounded,
+        chutes => Icons.layers_outlined,
       };
 }
