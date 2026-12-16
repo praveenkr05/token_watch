@@ -1,263 +1,540 @@
-import 'dart:ui';
-
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:token_watch/domain/entities/provider_id.dart';
-import 'package:token_watch/domain/entities/provider_snapshot.dart';
+import 'package:token_watch/core/constants/app_colors.dart';
+import 'package:token_watch/core/constants/app_spacing.dart';
+import 'package:token_watch/core/utils/date_utils.dart';
 import 'package:token_watch/presentation/providers/analytics_provider.dart';
-import 'package:token_watch/presentation/providers/settings_provider.dart';
 import 'package:token_watch/presentation/providers/usage_provider.dart';
-import 'package:token_watch/presentation/widgets/common/token_glass_card.dart';
+import 'package:token_watch/presentation/widgets/cards/usage_summary_card.dart';
 import 'package:token_watch/presentation/widgets/charts/trend_line_chart.dart';
 import 'package:token_watch/presentation/widgets/charts/usage_bar_chart.dart';
+import 'package:token_watch/presentation/widgets/common/empty_state.dart';
+import 'package:token_watch/presentation/widgets/common/section_header.dart';
+import 'package:token_watch/presentation/widgets/common/token_glass_card.dart';
 
-class AnalyticsScreen extends ConsumerStatefulWidget {
+class AnalyticsScreen extends ConsumerWidget {
   const AnalyticsScreen({super.key});
 
-  @override
-  ConsumerState<AnalyticsScreen> createState() => _AnalyticsScreenState();
-}
-
-class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
-  AnalyticsPeriod _selectedPeriod = AnalyticsPeriod.week;
-
-  @override
-  void initState() {
-    super.initState();
-    // Schedule initial computation after first frame
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _refreshAndCompute();
-    });
-  }
-
-  void _refreshAndCompute() {
-    final usageState = ref.read(usageStateProvider);
-    ref
-        .read(analyticsNotifierProvider.notifier)
-        .computeFromSnapshots(usageState.snapshots);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final usageState = ref.watch(usageStateProvider);
-    final analyticsState = ref.watch(analyticsNotifierProvider);
-    final settings = ref.watch(settingsNotifierProvider);
-
-    // Filter snapshots by enabled providers
-    final filteredSnapshots = Map<ProviderId, ProviderSnapshot>.fromEntries(
-      usageState.snapshots.entries
-          .where((e) => settings.enabledProviders[e.key] ?? true),
+  Future<void> _pickCustomRange(BuildContext context, WidgetRef ref) async {
+    final now = DateTime.now();
+    final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
+    final earliest = DateTime(now.year - 1, now.month, now.day);
+    final current = ref.read(analyticsNotifierProvider).dateRange;
+    final clampedStart =
+        current.start.isBefore(earliest) ? earliest : current.start;
+    final clampedEnd = current.end.isAfter(todayEnd) ? todayEnd : current.end;
+    final safeRange = DateTimeRange(
+      start: clampedStart,
+      end: clampedEnd.isBefore(clampedStart) ? clampedStart : clampedEnd,
     );
-
-    // Re-compute analytics whenever snapshots change
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: earliest,
+      lastDate: todayEnd,
+      initialDateRange: safeRange,
+    );
+    if (!context.mounted) return;
+    if (picked != null) {
+      await ref
           .read(analyticsNotifierProvider.notifier)
-          .computeFromSnapshots(filteredSnapshots);
-    });
+          .setPeriod(AnalyticsPeriod.custom, customRange: picked);
+    }
+  }
 
-    final days = _daysForPeriod(_selectedPeriod);
-    final spots = _generateTrendSpots(filteredSnapshots, days);
-    final periodLabel = _periodLabel(_selectedPeriod);
+  Future<void> _showExportDialog(BuildContext context, WidgetRef ref) async {
+    final notifier = ref.read(analyticsNotifierProvider.notifier);
+    final csv = await notifier.exportCsv();
+    if (!context.mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: AppSpacing.pagePadding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Export Usage History',
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Copy your persisted usage history for this date range.',
+                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ListTile(
+                leading: const Icon(Icons.table_chart_outlined),
+                title: const Text('Copy as CSV'),
+                subtitle: const Text('Comma-separated spreadsheet format'),
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: csv));
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Usage history copied as CSV'),
+                      ),
+                    );
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.data_object_rounded),
+                title: const Text('Copy as JSON'),
+                subtitle: const Text('Structured JSON records'),
+                onTap: () async {
+                  final jsonStr = await notifier.exportJson();
+                  await Clipboard.setData(ClipboardData(text: jsonStr));
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Usage history copied as JSON'),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final state = ref.watch(analyticsNotifierProvider);
+    final summary = state.summary;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Analytics'),
-        flexibleSpace: ClipRRect(
-          borderRadius:
-              const BorderRadius.vertical(bottom: Radius.circular(16)),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Container(
-              color:
-                  Theme.of(context).colorScheme.surface.withValues(alpha: 0.7),
+        actions: [
+          IconButton(
+            tooltip: 'Select custom date range',
+            onPressed: () => _pickCustomRange(context, ref),
+            icon: Icon(
+              Icons.date_range_rounded,
+              color: state.selectedPeriod == AnalyticsPeriod.custom
+                  ? cs.primary
+                  : null,
             ),
           ),
-        ),
+          IconButton(
+            tooltip: 'Export usage history',
+            onPressed:
+                summary.hasData ? () => _showExportDialog(context, ref) : null,
+            icon: const Icon(Icons.ios_share_rounded),
+          ),
+        ],
       ),
       body: RefreshIndicator(
-        onRefresh: () => ref.read(usageNotifierProvider.notifier).refreshAll(),
+        onRefresh: () async {
+          await ref.read(usageNotifierProvider.notifier).refreshAll();
+          await ref.read(analyticsNotifierProvider.notifier).recompute();
+        },
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: AppSpacing.pagePadding,
           children: [
-            // Period selector: Day, Week
-            SegmentedButton<AnalyticsPeriod>(
-              segments: const [
-                ButtonSegment(
-                    value: AnalyticsPeriod.day,
-                    label: Text('Day'),
-                    icon: Icon(Icons.today)),
-                ButtonSegment(
-                    value: AnalyticsPeriod.week,
-                    label: Text('Week'),
-                    icon: Icon(Icons.date_range)),
-              ],
-              selected: {_selectedPeriod},
-              onSelectionChanged: (selected) {
-                setState(() => _selectedPeriod = selected.first);
-              },
-            ),
-            const SizedBox(height: 24),
-
-            // Usage by Provider
-            TokenGlassCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            // Pill Period Bar (1D | 7D | 30D | 90D)
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainer,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: cs.outline, width: 1),
+              ),
+              child: Row(
                 children: [
-                  Text(
-                    'Usage by Provider',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    periodLabel,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (filteredSnapshots.isEmpty)
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 32),
-                        child: Text(
-                          'No usage data yet',
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
+                  for (final p in AnalyticsPeriod.values
+                      .where((e) => e != AnalyticsPeriod.custom))
+                    Expanded(
+                      child: Tooltip(
+                        message: 'Show ${p.label} telemetry',
+                        child: GestureDetector(
+                          onTap: () => ref
+                              .read(analyticsNotifierProvider.notifier)
+                              .setPeriod(p),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: state.selectedPeriod == p
+                                  ? (theme.brightness == Brightness.dark
+                                      ? AppColors.accentDark
+                                      : AppColors.forestCard)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              p == AnalyticsPeriod.today ? '1D' : p.label,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: state.selectedPeriod == p
+                                    ? (theme.brightness == Brightness.dark
+                                        ? AppColors.forestCard
+                                        : Colors.white)
+                                    : cs.onSurfaceVariant,
+                                fontWeight: state.selectedPeriod == p
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                            ),
+                          ),
                         ),
                       ),
-                    )
-                  else
-                    UsageBarChart(data: _getUsageByProvider(filteredSnapshots)),
+                    ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              '${TokenDateUtils.formatShortDate(state.dateRange.start)} – ${TokenDateUtils.formatShortDate(state.dateRange.end)}',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
 
-            // Usage Trend - only show for week (not for single day)
-            if (_selectedPeriod == AnalyticsPeriod.week)
+            if (summary.anomalyMessage != null) ...[
               TokenGlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                borderColor: AppColors.warning.withValues(alpha: 0.4),
+                backgroundColor: AppColors.warning.withValues(alpha: 0.08),
+                child: Row(
                   children: [
-                    Text(
-                      'Usage Trend — $periodLabel',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      color: AppColors.warning,
+                      size: 18,
                     ),
-                    const SizedBox(height: 16),
-                    TrendLineChart(spots: spots, totalDays: days),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        summary.anomalyMessage!,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
                   ],
                 ),
               ),
-            if (_selectedPeriod == AnalyticsPeriod.week)
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.md),
+            ],
 
-            // Summary stats
-            TokenGlassCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Summary',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+            if (!summary.hasData) ...[
+              const SizedBox(height: AppSpacing.lg),
+              const TokenEmptyState(
+                icon: Icons.bar_chart_rounded,
+                title: 'No historical usage in this range',
+                subtitle:
+                    'Connect a provider with usage reporting and sync to populate historical charts and cost breakdowns.',
+              ),
+            ] else ...[
+              // Top Summary Cards (natural height, zero overflow)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: UsageSummaryCard(
+                        label: 'Total Tokens',
+                        value: TokenDateUtils.formatCompactTokens(
+                          summary.totalTokens,
                         ),
+                        subtitle: summary.periodDeltaPercent != null
+                            ? '${summary.periodDeltaPercent! >= 0 ? '+' : ''}${summary.periodDeltaPercent!.toStringAsFixed(0)}% vs prior'
+                            : null,
+                        accentColor: cs.primary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: UsageSummaryCard(
+                        label: summary.hasAuthoritativeCost &&
+                                !summary.hasEstimatedCost
+                            ? 'Total Cost'
+                            : 'Cost (Est.)',
+                        value: TokenDateUtils.formatCost(summary.totalCost),
+                        subtitle: summary.hasAuthoritativeCost
+                            ? 'Billed data'
+                            : 'Est. from tokens',
+                        accentColor: AppColors.success,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: UsageSummaryCard(
+                        label: 'In / Out',
+                        value:
+                            '${TokenDateUtils.formatCompactTokens(summary.inputTokens)} / ${TokenDateUtils.formatCompactTokens(summary.outputTokens)}',
+                        subtitle: summary.cachedTokens > 0
+                            ? '${TokenDateUtils.formatCompactTokens(summary.cachedTokens)} cached'
+                            : null,
+                        accentColor: AppColors.info,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: UsageSummaryCard(
+                        label: 'Peak Day',
+                        value: summary.peakDate != null
+                            ? TokenDateUtils.formatShortDate(summary.peakDate!)
+                            : 'N/A',
+                        subtitle: summary.peakTokens > 0
+                            ? '${TokenDateUtils.formatCompactTokens(summary.peakTokens)} tokens'
+                            : null,
+                        accentColor: AppColors.warning,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+
+              // Usage Over Time
+              const SectionHeader(
+                title: 'Usage Over Time',
+                subtitle: 'Aggregated from recorded daily snapshots',
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              TokenGlassCard(
+                child: TrendLineChart(points: summary.dailySeries),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+
+              // Provider Comparison
+              const SectionHeader(
+                title: 'Provider Comparison',
+                subtitle: 'Total tokens per connected provider',
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              TokenGlassCard(
+                child: UsageBarChart(data: summary.tokensByProvider),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+
+              // Input vs Output Distribution
+              if (summary.inputTokens > 0 || summary.outputTokens > 0) ...[
+                const SectionHeader(title: 'Token Distribution'),
+                const SizedBox(height: AppSpacing.xs),
+                TokenGlassCard(
+                  child: _TokenDistributionCard(
+                    inputTokens: summary.inputTokens,
+                    outputTokens: summary.outputTokens,
+                    cachedTokens: summary.cachedTokens,
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+
+              // Model Breakdown
+              if (summary.modelBreakdown.isNotEmpty) ...[
+                const SectionHeader(title: 'Model Breakdown'),
+                const SizedBox(height: AppSpacing.xs),
+                TokenGlassCard(
+                  child: Column(
                     children: [
-                      _buildStat(context, 'Total Tokens',
-                          _formatNumber(analyticsState.totalTokens)),
-                      _buildStat(context, 'Est. Cost',
-                          '\$${analyticsState.totalCost.toStringAsFixed(4)}'),
-                      _buildStat(context, 'Providers',
-                          analyticsState.totalProviders.toString()),
+                      for (int i = 0;
+                          i < summary.modelBreakdown.entries.length;
+                          i++) ...[
+                        _ModelBreakdownRow(
+                          model: summary.modelBreakdown.entries
+                              .elementAt(i)
+                              .value
+                              .model,
+                          tokens: summary.modelBreakdown.entries
+                              .elementAt(i)
+                              .value
+                              .totalTokens,
+                          totalTokens: summary.totalTokens,
+                        ),
+                        if (i < summary.modelBreakdown.length - 1)
+                          const Divider(height: 16),
+                      ],
                     ],
                   ),
-                ],
-              ),
-            ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+              ],
+            ],
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildStat(BuildContext context, String label, String value) {
-    return Column(
+class _TokenDistributionCard extends StatelessWidget {
+  final int inputTokens;
+  final int outputTokens;
+  final int cachedTokens;
+
+  const _TokenDistributionCard({
+    required this.inputTokens,
+    required this.outputTokens,
+    required this.cachedTokens,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final total = inputTokens + outputTokens;
+    if (total == 0) return const SizedBox.shrink();
+
+    return Row(
       children: [
-        Text(label, style: Theme.of(context).textTheme.labelMedium),
-        const SizedBox(height: 4),
-        Text(value,
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(fontWeight: FontWeight.bold)),
+        SizedBox(
+          width: 110,
+          height: 110,
+          child: PieChart(
+            PieChartData(
+              sectionsSpace: 2,
+              centerSpaceRadius: 28,
+              sections: [
+                PieChartSectionData(
+                  value: inputTokens.toDouble(),
+                  color: AppColors.chartSeries[0],
+                  radius: 18,
+                  showTitle: false,
+                ),
+                PieChartSectionData(
+                  value: outputTokens.toDouble(),
+                  color: AppColors.chartSeries[1],
+                  radius: 18,
+                  showTitle: false,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _LegendItem(
+                color: AppColors.chartSeries[0],
+                label: 'Input Tokens',
+                value:
+                    '${TokenDateUtils.formatCompactTokens(inputTokens)} (${((inputTokens / total) * 100).round()}%)',
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              _LegendItem(
+                color: AppColors.chartSeries[1],
+                label: 'Output Tokens',
+                value:
+                    '${TokenDateUtils.formatCompactTokens(outputTokens)} (${((outputTokens / total) * 100).round()}%)',
+              ),
+              if (cachedTokens > 0) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Cached input: ${TokenDateUtils.formatCompactTokens(cachedTokens)}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }
+}
 
-  String _formatNumber(int n) {
-    if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';
-    if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
-    return n.toString();
+class _LegendItem extends StatelessWidget {
+  final Color color;
+  final String label;
+  final String value;
+
+  const _LegendItem({
+    required this.color,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: Text(label, style: theme.textTheme.bodySmall)),
+        Text(value, style: theme.textTheme.labelMedium),
+      ],
+    );
   }
+}
 
-  Map<ProviderId, double> _getUsageByProvider(
-      Map<ProviderId, ProviderSnapshot> snapshots) {
-    final map = <ProviderId, double>{};
-    for (final entry in snapshots.entries) {
-      map[entry.key] = entry.value.sessionPercent;
-    }
-    return map;
-  }
+class _ModelBreakdownRow extends StatelessWidget {
+  final String model;
+  final int tokens;
+  final int totalTokens;
 
-  List<FlSpot> _generateTrendSpots(
-      Map<ProviderId, ProviderSnapshot> snapshots, int days) {
-    if (snapshots.isEmpty) {
-      return List.generate(days, (i) => FlSpot(i.toDouble(), 0.0));
-    }
+  const _ModelBreakdownRow({
+    required this.model,
+    required this.tokens,
+    required this.totalTokens,
+  });
 
-    int totalUsed = 0;
-    for (final snap in snapshots.values) {
-      totalUsed += snap.sessionUsed ?? 0;
-    }
-    final points = <FlSpot>[];
-
-    for (int i = 0; i < days; i++) {
-      final x = i.toDouble();
-      final y = totalUsed > 0 ? (totalUsed.toDouble() / days) * (i + 1) : 0.0;
-      points.add(FlSpot(x, y));
-    }
-
-    return points;
-  }
-
-  int _daysForPeriod(AnalyticsPeriod period) {
-    switch (period) {
-      case AnalyticsPeriod.day:
-        return 1;
-      case AnalyticsPeriod.week:
-        return 7;
-    }
-  }
-
-  String _periodLabel(AnalyticsPeriod period) {
-    switch (period) {
-      case AnalyticsPeriod.day:
-        return 'Today';
-      case AnalyticsPeriod.week:
-        return 'This Week';
-    }
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pct = totalTokens > 0 ? (tokens / totalTokens).clamp(0.0, 1.0) : 0.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                model,
+                style: theme.textTheme.labelLarge,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Text(
+              '${TokenDateUtils.formatCompactTokens(tokens)} (${(pct * 100).round()}%)',
+              style: theme.textTheme.labelMedium,
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: pct,
+            minHeight: 5,
+            backgroundColor: theme.colorScheme.surfaceContainerHighest,
+          ),
+        ),
+      ],
+    );
   }
 }

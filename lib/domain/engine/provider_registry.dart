@@ -1,10 +1,10 @@
 // ignore: unnecessary_import
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:token_watch/domain/entities/provider_capabilities.dart';
 import 'package:token_watch/domain/entities/provider_id.dart';
 import 'package:token_watch/domain/entities/source_mode.dart';
 import 'package:token_watch/providers/base_provider.dart';
-// NOTE: This file defines the domain-level provider registry and descriptor types.
 
 class ProviderDescriptor {
   final ProviderId id;
@@ -14,7 +14,8 @@ class ProviderDescriptor {
   final SourceMode defaultSource;
   final List<SourceMode> availableSources;
   final String? apiUrl;
-  final Map<String, double> pricing; // per 1K tokens: {"input": x, "output": y}
+  final Map<String, double> pricing; // per 1K tokens: {"model_input": x, ...}
+  final ProviderCapabilities capabilities;
 
   const ProviderDescriptor({
     required this.id,
@@ -25,6 +26,17 @@ class ProviderDescriptor {
     required this.availableSources,
     this.apiUrl,
     required this.pricing,
+    this.capabilities = const ProviderCapabilities(
+      accountTypeDescription: 'API Key',
+      limitationNote: 'Metrics depend on provider API permissions.',
+      credentialFields: [
+        CredentialFieldSpec(
+          key: 'api_key',
+          label: 'API Key',
+          hint: 'Enter API key',
+        ),
+      ],
+    ),
   });
 }
 
@@ -34,8 +46,11 @@ class ProviderRegistry {
   static final Map<ProviderId, ProviderDescriptor> _descriptors = {};
   static final Map<ProviderId, ProviderAdapter Function()> _factories = {};
 
-  static void register(ProviderId id, ProviderDescriptor descriptor,
-      ProviderAdapter Function() factory) {
+  static void register(
+    ProviderId id,
+    ProviderDescriptor descriptor,
+    ProviderAdapter Function() factory,
+  ) {
     _descriptors[id] = descriptor;
     _factories[id] = factory;
   }
@@ -48,7 +63,8 @@ class ProviderRegistry {
   List<ProviderDescriptor> get allDescriptors => _descriptors.values.toList();
   ProviderDescriptor? getDescriptor(ProviderId id) => _descriptors[id];
 
-  // Test-only method to clear registry between tests
+  bool isRegistered(ProviderId id) => _factories.containsKey(id);
+
   @visibleForTesting
   static void clearForTest() {
     _descriptors.clear();

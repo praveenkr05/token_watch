@@ -1,144 +1,500 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:token_watch/core/constants/app_colors.dart';
+import 'package:token_watch/core/constants/app_spacing.dart';
+import 'package:token_watch/core/utils/date_utils.dart';
+import 'package:token_watch/domain/entities/data_freshness.dart';
 import 'package:token_watch/domain/entities/provider_id.dart';
-import 'package:token_watch/domain/entities/usage_level.dart';
 import 'package:token_watch/domain/entities/provider_snapshot.dart';
+import 'package:token_watch/presentation/providers/api_keys_provider.dart';
+import 'package:token_watch/presentation/providers/engine_provider.dart';
+import 'package:token_watch/presentation/providers/settings_provider.dart';
 import 'package:token_watch/presentation/providers/usage_provider.dart';
+import 'package:token_watch/presentation/widgets/common/connection_status_badge.dart';
 import 'package:token_watch/presentation/widgets/common/empty_state.dart';
+import 'package:token_watch/presentation/widgets/common/error_widget.dart';
+import 'package:token_watch/presentation/widgets/common/provider_icon.dart';
+import 'package:token_watch/presentation/widgets/common/section_header.dart';
+import 'package:token_watch/presentation/widgets/common/telemetry_ring.dart';
 import 'package:token_watch/presentation/widgets/common/token_glass_card.dart';
+import 'package:token_watch/presentation/widgets/common/usage_progress_indicator.dart';
 
 class ProviderDetailScreen extends ConsumerWidget {
   final String providerIdString;
 
   const ProviderDetailScreen({super.key, required this.providerIdString});
 
-  ProviderId get _providerId {
-    return ProviderId.values.firstWhere(
-      (e) => e.id == providerIdString,
-      orElse: () => ProviderId.openai,
-    );
-  }
+  ProviderId get _providerId => ProviderId.values.firstWhere(
+        (e) => e.id == providerIdString,
+        orElse: () => ProviderId.openai,
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final snapshot = ref.watch(singleProviderSnapshotProvider(_providerId));
-    final isRefreshing = ref.watch(isRefreshingProviderProvider(_providerId));
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final usageState = ref.watch(usageStateProvider);
+    final settings = ref.watch(settingsNotifierProvider);
+    final apiKeysState = ref.watch(apiKeysNotifierProvider);
+    final descriptor =
+        ref.watch(providerRegistryProvider).getDescriptor(_providerId);
+
+    final snapshot = usageState.snapshots[_providerId];
+    final error = usageState.errors[_providerId];
+    final isRefreshing = usageState.isRefreshing[_providerId] ?? false;
+    final isConfigured = apiKeysState.isConfigured(_providerId);
+    final maskedKey = apiKeysState.maskedKeyFor(_providerId);
+    final monthlyBudget = settings.monthlyBudgetFor(_providerId);
+
+    final freshness =
+        snapshot?.effectiveFreshness(settings.ttl) ?? DataFreshness.unavailable;
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/dashboard');
-            }
-          },
-        ),
-        title: Hero(
-            tag: 'provider-card-${_providerId.id}',
-            child: Text(_providerId.displayName)),
-        flexibleSpace: ClipRRect(
-          borderRadius:
-              const BorderRadius.vertical(bottom: Radius.circular(16)),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Container(
-              color:
-                  Theme.of(context).colorScheme.surface.withValues(alpha: 0.7),
-            ),
-          ),
-        ),
+        title: Text(_providerId.displayName),
         actions: [
-          if (isRefreshing)
-            const Padding(
-              padding: EdgeInsets.only(right: 16),
-              child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2)),
+          if (isConfigured)
+            IconButton(
+              tooltip: 'Refresh ${_providerId.displayName}',
+              onPressed: isRefreshing
+                  ? null
+                  : () => ref
+                      .read(usageNotifierProvider.notifier)
+                      .refreshProvider(_providerId),
+              icon: isRefreshing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh_rounded),
             ),
         ],
       ),
-      body: snapshot == null
-          ? const TokenEmptyState(
-              title: 'No data available',
-              subtitle: 'No usage data found for this provider yet.',
-            )
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                // Large usage display
-                _buildLargeUsageDisplay(context, snapshot),
-                const SizedBox(height: 12),
-                // Detail cards for session/weekly
-                _buildDetailUsage(context, snapshot),
-                const SizedBox(height: 12),
-                if (snapshot.estimatedCost != null)
-                  TokenGlassCard(
-                    child: Row(
+      body: RefreshIndicator(
+        onRefresh: isConfigured
+            ? () => ref
+                .read(usageNotifierProvider.notifier)
+                .refreshProvider(_providerId)
+            : () async {},
+        child: ListView(
+          padding: AppSpacing.pagePadding,
+          children: [
+            // Identity Header
+            TokenGlassCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      ProviderIcon(providerId: _providerId, radius: 22),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _providerId.displayName,
+                              style: theme.textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (!isConfigured)
+                                  ConnectionStatusBadge.notConnected()
+                                else if (error != null)
+                                  ConnectionStatusBadge.error()
+                                else
+                                  ConnectionStatusBadge.fromFreshness(
+                                    freshness,
+                                  ),
+                                if (snapshot?.fetchedAt != null)
+                                  Text(
+                                    'Updated ${TokenDateUtils.formatRelative(snapshot!.fetchedAt)}',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (snapshot?.statusMessage != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(
+                          AppSpacing.radiusSm,
+                        ),
+                        border: Border.all(color: cs.outlineVariant),
+                      ),
+                      child: Text(
+                        snapshot!.statusMessage!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            // Dark Forest-Emerald Spend vs Budget Hero Card
+            if (isConfigured && snapshot != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              _ProviderSpendHeroCard(
+                snapshot: snapshot,
+                monthlyBudget: monthlyBudget,
+                error: error,
+              ),
+            ],
+
+            if (error != null) ...[
+              TokenErrorWidget(
+                title: 'Synchronization Error',
+                message: error,
+                onRetry: () => ref
+                    .read(usageNotifierProvider.notifier)
+                    .refreshProvider(_providerId),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+
+            if (!isConfigured) ...[
+              TokenEmptyState(
+                icon: Icons.key_outlined,
+                title: '${_providerId.displayName} is not connected',
+                subtitle:
+                    'Add your credentials to verify connection and fetch supported metrics.',
+                action: FilledButton.icon(
+                  onPressed: () =>
+                      context.push('/providers/connect/${_providerId.id}'),
+                  icon: const Icon(Icons.add_link_rounded),
+                  label: const Text('Connect Provider'),
+                ),
+              ),
+            ] else if (snapshot != null && snapshot.hasData) ...[
+              // Usage Periods
+              const SectionHeader(title: 'Usage'),
+              const SizedBox(height: AppSpacing.xs),
+              _PeriodUsageCard(
+                label: 'Today / Session',
+                used: snapshot.sessionUsed,
+                limit: snapshot.sessionLimit,
+                percent: snapshot.sessionPercent,
+                color: snapshot.sessionLevel.color,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              _PeriodUsageCard(
+                label: 'Last 7 Days',
+                used: snapshot.weeklyUsed,
+                limit: snapshot.weeklyLimit,
+                percent: snapshot.weeklyPercent,
+                color: snapshot.weeklyLevel.color,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              _PeriodUsageCard(
+                label: 'Current Month',
+                used: snapshot.monthlyUsed,
+                limit: snapshot.monthlyLimit,
+                percent: snapshot.monthlyPercent,
+                color: snapshot.monthlyLevel.color,
+                resetAt: snapshot.lastReset,
+              ),
+
+              // Token & Request Breakdown
+              if (snapshot.inputTokens != null ||
+                  snapshot.outputTokens != null ||
+                  snapshot.requestCount != null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                const SectionHeader(title: 'Token & Request Breakdown'),
+                const SizedBox(height: AppSpacing.xs),
+                TokenGlassCard(
+                  child: Column(
+                    children: [
+                      _MetricRow(
+                        label: 'Input Tokens',
+                        value: TokenDateUtils.formatCompactTokens(
+                          snapshot.inputTokens,
+                        ),
+                      ),
+                      const Divider(height: 16),
+                      _MetricRow(
+                        label: 'Output Tokens',
+                        value: TokenDateUtils.formatCompactTokens(
+                          snapshot.outputTokens,
+                        ),
+                      ),
+                      if (snapshot.cachedTokens != null &&
+                          snapshot.cachedTokens! > 0) ...[
+                        const Divider(height: 16),
+                        _MetricRow(
+                          label: 'Cached Input Tokens',
+                          value: TokenDateUtils.formatCompactTokens(
+                            snapshot.cachedTokens,
+                          ),
+                        ),
+                      ],
+                      if (snapshot.requestCount != null) ...[
+                        const Divider(height: 16),
+                        _MetricRow(
+                          label: 'API Requests',
+                          value: '${snapshot.requestCount}',
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+
+              // Cost Section
+              if (snapshot.estimatedCost != null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                const SectionHeader(title: 'Cost'),
+                const SizedBox(height: AppSpacing.xs),
+                TokenGlassCard(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              TokenDateUtils.formatCost(
+                                snapshot.estimatedCost,
+                                currency: snapshot.currency,
+                              ),
+                              style: theme.textTheme.titleLarge,
+                            ),
+                            Text(
+                              snapshot.costIsEstimated
+                                  ? 'Estimated from token counts & model pricing'
+                                  : 'Authoritative billing reported by provider',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      ConnectionStatusBadge(
+                        label: snapshot.costIsEstimated
+                            ? 'Estimated'
+                            : 'Authoritative',
+                        tooltip: snapshot.costIsEstimated
+                            ? 'Estimated from token counts & model pricing'
+                            : 'Authoritative billing reported by provider',
+                        color: snapshot.costIsEstimated
+                            ? AppColors.warning
+                            : AppColors.success,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              // Model Breakdown
+              if (snapshot.modelBreakdown.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.lg),
+                const SectionHeader(title: 'Models'),
+                const SizedBox(height: AppSpacing.xs),
+                TokenGlassCard(
+                  child: Column(
+                    children: [
+                      for (int i = 0;
+                          i < snapshot.modelBreakdown.entries.length;
+                          i++) ...[
+                        _ModelRow(
+                          usage: snapshot.modelBreakdown.entries
+                              .elementAt(i)
+                              .value,
+                        ),
+                        if (i < snapshot.modelBreakdown.length - 1)
+                          const Divider(height: 16),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+
+            // Connection, Budget & Limitations Section
+            const SizedBox(height: AppSpacing.lg),
+            const SectionHeader(title: 'Monthly Spend Budget'),
+            const SizedBox(height: AppSpacing.xs),
+            TokenGlassCard(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.payments_outlined),
-                        const SizedBox(width: 12),
                         Text(
-                          'Estimated Cost: \$${snapshot.estimatedCost!.toStringAsFixed(4)}',
-                          style: Theme.of(context).textTheme.titleMedium,
+                          settings.monthlyBudgetFor(_providerId) != null
+                              ? '\$${settings.monthlyBudgetFor(_providerId)!.toStringAsFixed(2)} / month'
+                              : 'No monthly budget set',
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Triggers alerts at ${(settings.alertThreshold * 100).round()}% when spend is reported.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                if (snapshot.sourceUsed != null)
-                  TokenGlassCard(
-                    child: Row(
-                      children: [
-                        const Icon(Icons.cloud_outlined),
-                        const SizedBox(width: 12),
-                        Text('Source: ${snapshot.sourceUsed}'),
-                      ],
+                  TextButton(
+                    onPressed: () => _showBudgetDialog(
+                      context,
+                      ref,
+                      settings.monthlyBudgetFor(_providerId),
+                    ),
+                    child: Text(
+                      settings.monthlyBudgetFor(_providerId) != null
+                          ? 'Edit'
+                          : 'Set Budget',
                     ),
                   ),
-                if (snapshot.fetchedAt != null)
-                  Text(
-                    'Last updated: ${_formatDateTime(snapshot.fetchedAt!)}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.outline),
-                  ),
-              ],
+                ],
+              ),
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => ref
-            .read(usageNotifierProvider.notifier)
-            .refreshProvider(_providerId),
-        icon: const Icon(Icons.refresh),
-        label: const Text('Refresh'),
+            const SizedBox(height: AppSpacing.lg),
+            const SectionHeader(title: 'Connection & Capabilities'),
+            const SizedBox(height: AppSpacing.xs),
+            TokenGlassCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _MetricRow(
+                    label: 'Credential',
+                    value: maskedKey ?? 'Not configured',
+                  ),
+                  const Divider(height: 16),
+                  _MetricRow(
+                    label: 'Source',
+                    value: snapshot?.sourceUsed?.toUpperCase() ?? 'API',
+                  ),
+                  if (descriptor != null) ...[
+                    const Divider(height: 16),
+                    Text(
+                      'Provider Limitations',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      descriptor.capabilities.limitationNote,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () =>
+                          context.push('/providers/connect/${_providerId.id}'),
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: const Text('Edit Credentials'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildDetailUsage(BuildContext context, ProviderSnapshot snapshot) {
-    // Simple per-category cards for Session, Weekly and Monthly usage inside a glass container
-    return Column(
-      children: [
-        _buildUsageTile(context, 'Session', snapshot.sessionUsed,
-            snapshot.sessionLimit, snapshot.sessionLevel),
-        const SizedBox(height: 8),
-        _buildUsageTile(context, 'Weekly', snapshot.weeklyUsed,
-            snapshot.weeklyLimit, snapshot.weeklyLevel),
-        const SizedBox(height: 8),
-        _buildUsageTile(context, 'Monthly', snapshot.monthlyUsed,
-            snapshot.monthlyLimit, snapshot.monthlyLevel),
-      ],
+  Future<void> _showBudgetDialog(
+    BuildContext context,
+    WidgetRef ref,
+    double? currentBudget,
+  ) async {
+    final controller = TextEditingController(
+      text: currentBudget != null ? currentBudget.toStringAsFixed(0) : '',
     );
+    final result = await showDialog<double?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${_providerId.displayName} Monthly Budget'),
+        content: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Monthly cap (USD)',
+            hintText: 'e.g. 50',
+            prefixText: '\$ ',
+          ),
+        ),
+        actions: [
+          if (currentBudget != null)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 0.0),
+              child: const Text('Clear'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final parsed = double.tryParse(controller.text.trim());
+              Navigator.pop(ctx, parsed);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!context.mounted) return;
+    if (result != null) {
+      await ref
+          .read(settingsNotifierProvider.notifier)
+          .setMonthlyBudget(_providerId, result <= 0 ? null : result);
+    }
   }
+}
 
-  Widget _buildUsageTile(BuildContext context, String label, int? used,
-      int? limit, UsageLevel level) {
-    final percent =
-        (used != null && limit != null && limit > 0) ? used / limit : 0.0;
+class _PeriodUsageCard extends StatelessWidget {
+  final String label;
+  final int? used;
+  final int? limit;
+  final double percent;
+  final Color color;
+  final DateTime? resetAt;
+
+  const _PeriodUsageCard({
+    required this.label,
+    required this.used,
+    required this.limit,
+    required this.percent,
+    required this.color,
+    this.resetAt,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final hasValidLimit = limit != null && limit! > 0;
+
     return TokenGlassCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,76 +502,248 @@ class ProviderDetailScreen extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w600)),
-              Text(
-                '${(percent * 100).toInt()}%',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: level.color,
-                      fontWeight: FontWeight.w600,
-                    ),
+              Flexible(
+                child: Text(
+                  label,
+                  style: theme.textTheme.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  used != null
+                      ? (hasValidLimit
+                          ? '${TokenDateUtils.formatCompactTokens(used)} / ${TokenDateUtils.formatCompactTokens(limit)}'
+                          : TokenDateUtils.formatCompactTokens(used))
+                      : 'Not available',
+                  style: theme.textTheme.labelLarge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          LinearProgressIndicator(
-            value: percent.clamp(0.0, 1.0),
-            backgroundColor:
-                Theme.of(context).colorScheme.surfaceContainerHighest,
-            color: level.color,
-            minHeight: 10,
-            borderRadius: BorderRadius.circular(4),
-          ),
+          if (hasValidLimit && used != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            UsageProgressIndicator(percent: percent, color: color),
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '${(percent * 100).toStringAsFixed(0)}% used',
+                  style: theme.textTheme.labelSmall?.copyWith(color: color),
+                ),
+                if (resetAt != null)
+                  Text(
+                    TokenDateUtils.formatResetCountdown(resetAt),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
+}
 
-  Widget _buildLargeUsageDisplay(
-      BuildContext context, ProviderSnapshot snapshot) {
-    final percent =
-        (snapshot.sessionLimit != null && snapshot.sessionLimit! > 0)
-            ? (snapshot.sessionUsed ?? 0) / snapshot.sessionLimit!
-            : 0.0;
-    final level = snapshot.sessionLevel;
-    return TokenGlassCard(
-      padding: const EdgeInsets.all(24),
-      child: Center(
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            SizedBox(
-              width: 180,
-              height: 180,
-              child: CircularProgressIndicator(
-                value: percent.clamp(0.0, 1.0),
-                strokeWidth: 14,
-                color: level.color,
-              ),
+class _MetricRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _MetricRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          child: Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${(percent * 100).toInt()}%',
-                  style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: level.color,
-                      ),
-                ),
-                Text('Session', style: Theme.of(context).textTheme.labelMedium),
-              ],
-            ),
-          ],
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-      ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            style: theme.textTheme.labelLarge,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
+}
 
-  String _formatDateTime(DateTime dt) {
-    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+class _ModelRow extends StatelessWidget {
+  final ModelUsage usage;
+  const _ModelRow({required this.usage});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(usage.model, style: theme.textTheme.labelLarge),
+              const SizedBox(height: 2),
+              Text(
+                'In: ${TokenDateUtils.formatCompactTokens(usage.inputTokens)}  •  Out: ${TokenDateUtils.formatCompactTokens(usage.outputTokens)}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          TokenDateUtils.formatCompactTokens(usage.totalTokens),
+          style: theme.textTheme.titleSmall,
+        ),
+      ],
+    );
+  }
+}
+
+class _ProviderSpendHeroCard extends StatelessWidget {
+  final ProviderSnapshot snapshot;
+  final double? monthlyBudget;
+  final String? error;
+
+  const _ProviderSpendHeroCard({
+    required this.snapshot,
+    required this.monthlyBudget,
+    required this.error,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final spend = snapshot.estimatedCost;
+    final hasBudget = monthlyBudget != null && monthlyBudget! > 0;
+    final budgetPct = (hasBudget && spend != null)
+        ? (spend / monthlyBudget!).clamp(0.0, 1.0)
+        : 0.0;
+    final hasQuota = snapshot.hasValidMonthlyLimit ||
+        snapshot.hasValidWeeklyLimit ||
+        snapshot.hasValidSessionLimit;
+    final quotaPct = snapshot.hasValidMonthlyLimit
+        ? snapshot.monthlyPercent
+        : (snapshot.hasValidWeeklyLimit
+            ? snapshot.weeklyPercent
+            : (snapshot.hasValidSessionLimit ? snapshot.sessionPercent : 0.0));
+    final ringPct = hasBudget ? budgetPct : (hasQuota ? quotaPct : 1.0);
+    final ringColor = error != null
+        ? AppColors.error
+        : (ringPct >= 0.9
+            ? AppColors.error
+            : (ringPct >= 0.75 ? AppColors.warning : AppColors.accentDark));
+    final ringCenter = hasBudget
+        ? '${(budgetPct * 100).round()}%'
+        : (hasQuota ? '${(quotaPct * 100).round()}%' : 'Live');
+    final ringSub = hasBudget ? 'budget' : (hasQuota ? 'quota' : 'active');
+
+    final tokens = snapshot.monthlyUsed ??
+        snapshot.weeklyUsed ??
+        snapshot.sessionUsed ??
+        ((snapshot.inputTokens ?? 0) + (snapshot.outputTokens ?? 0));
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md + 2),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.forestCard, AppColors.forestCardEnd],
+        ),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
+        border: Border.all(
+          color: AppColors.accentDark.withValues(alpha: 0.28),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.forestCard.withValues(alpha: 0.22),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  spend != null ? 'Cycle Spend' : 'Cycle Usage',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.76),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      spend != null
+                          ? TokenDateUtils.formatCost(spend)
+                          : TokenDateUtils.formatCompactTokens(tokens),
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        color: Colors.white,
+                      ),
+                    ),
+                    if (hasBudget && spend != null) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        '/ \$${monthlyBudget!.toStringAsFixed(0)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.65),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  spend != null
+                      ? '${TokenDateUtils.formatCompactTokens(tokens)} tokens recorded'
+                      : 'tokens this reporting cycle',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.72),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          TelemetryRing(
+            percent: ringPct,
+            color: ringColor,
+            centerLabel: ringCenter,
+            subLabel: ringSub,
+            textColor: Colors.white,
+            trackColor: Colors.white.withValues(alpha: 0.16),
+          ),
+        ],
+      ),
+    );
   }
 }

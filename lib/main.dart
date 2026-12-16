@@ -1,29 +1,85 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'app.dart';
-import 'providers/providers.dart';
 import 'package:token_watch/data/datasources/local/hive_datasource.dart';
 import 'package:token_watch/presentation/providers/engine_provider.dart';
+
+import 'app.dart';
+import 'providers/providers.dart';
+
+const String _hiveKeyStorageKey = 'token_watch_hive_aes_key';
+
+Future<HiveAesCipher?> _loadOrCreateHiveCipher() async {
+  try {
+    const storage = FlutterSecureStorage(
+      aOptions: AndroidOptions(encryptedSharedPreferences: true),
+      iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
+    );
+    var encodedKey = await storage.read(key: _hiveKeyStorageKey);
+    if (encodedKey == null || encodedKey.isEmpty) {
+      final newKey = Hive.generateSecureKey();
+      encodedKey = base64UrlEncode(newKey);
+      await storage.write(key: _hiveKeyStorageKey, value: encodedKey);
+    }
+    return HiveAesCipher(base64Url.decode(encodedKey));
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<Box> _openBoxSafely(String name, HiveAesCipher? cipher) async {
+  if (cipher != null) {
+    try {
+      return await Hive.openBox(name, encryptionCipher: cipher);
+    } catch (_) {
+      // Fallback for legacy unencrypted boxes created in earlier builds
+    }
+  }
+  try {
+    return await Hive.openBox(name);
+  } catch (_) {
+    // Corrupted box or stale encryption key from a previous install: reset box cleanly
+    await Hive.deleteBoxFromDisk(name);
+    if (cipher != null) {
+      return Hive.openBox(name, encryptionCipher: cipher);
+    }
+    return Hive.openBox(name);
+  }
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Hive before opening boxes
-  await Hive.initFlutter();
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Uncaught platform error: $error');
+    return true;
+  };
 
-  // Open Hive boxes for caching
-  final providerBox = await Hive.openBox('provider_cache');
-  final usageBox = await Hive.openBox('usage_history');
-  final settingsBox = await Hive.openBox('settings');
+  await Hive.initFlutter();
+  final cipher = await _loadOrCreateHiveCipher();
+
+  final boxes = await Future.wait([
+    _openBoxSafely('provider_cache', cipher),
+    _openBoxSafely('usage_history', cipher),
+    _openBoxSafely('settings', cipher),
+    _openBoxSafely('activity_events', cipher),
+  ]);
 
   final hiveDatasource = HiveDatasource(
-    providerBox: providerBox,
-    usageBox: usageBox,
-    settingsBox: settingsBox,
+    providerBox: boxes[0],
+    usageBox: boxes[1],
+    settingsBox: boxes[2],
+    activityBox: boxes[3],
   );
+  await hiveDatasource.ensureSchemaMigrated();
 
-  // Create a container to override the provider before running the app
   final container = ProviderContainer(
     overrides: [
       hiveDatasourceProvider.overrideWithValue(hiveDatasource),

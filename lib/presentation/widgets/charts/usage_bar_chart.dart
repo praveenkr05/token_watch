@@ -1,123 +1,134 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:token_watch/core/utils/date_utils.dart';
 import 'package:token_watch/domain/entities/provider_id.dart';
 
-/// Bar chart that shows usage per provider with a colour-coded legend.
-///
-/// Each bar is tinted with the provider's brand colour.
-/// A legend below the chart maps each colour to the full provider name.
 class UsageBarChart extends StatelessWidget {
-  final Map<ProviderId, double> data;
+  final Map<ProviderId, int> data;
+  final double height;
 
-  const UsageBarChart({super.key, required this.data});
+  const UsageBarChart({super.key, required this.data, this.height = 190});
 
   @override
   Widget build(BuildContext context) {
-    if (data.isEmpty) {
-      return const Center(child: Text('No data available'));
-    }
-
     final theme = Theme.of(context);
-    final entries = data.entries.toList();
+    final cs = theme.colorScheme;
 
-    final List<BarChartGroupData> groups = entries.asMap().entries.map((entry) {
-      final index = entry.key;
-      final e = entry.value;
-      return BarChartGroupData(
-        x: index,
-        barRods: [
-          BarChartRodData(
-            toY: e.value * 100,
-            color: e.key.brandColor,
-            width: 32,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
-          ),
-        ],
-      );
-    }).toList();
-
-    return Column(
-      children: [
-        SizedBox(
-          height: 180,
-          child: BarChart(
-            BarChartData(
-              alignment: BarChartAlignment.spaceEvenly,
-              maxY: 100,
-              minY: 0,
-              barTouchData: BarTouchData(
-                enabled: true,
-                touchTooltipData: BarTouchTooltipData(
-                  getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                    final providerId = entries[group.x].key;
-                    return BarTooltipItem(
-                      '${providerId.displayName}\n${rod.toY.toInt()}%',
-                      TextStyle(
-                        color: providerId.brandColor,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    );
-                  },
-                ),
-              ),
-              titlesData: FlTitlesData(
-                show: true,
-                bottomTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 28,
-                    interval: 25,
-                    getTitlesWidget: (value, meta) {
-                      return Text(
-                        '${value.toInt()}%',
-                        style:
-                            theme.textTheme.labelSmall?.copyWith(fontSize: 9),
-                      );
-                    },
-                  ),
-                ),
-                topTitles:
-                    const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                rightTitles:
-                    const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-              ),
-              borderData: FlBorderData(show: false),
-              gridData: const FlGridData(show: false),
-              barGroups: groups,
+    if (data.isEmpty) {
+      return SizedBox(
+        height: height,
+        child: Center(
+          child: Text(
+            'No provider token usage recorded for this period.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: cs.onSurfaceVariant,
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        // Legend
-        Wrap(
-          spacing: 16,
-          runSpacing: 8,
-          alignment: WrapAlignment.center,
-          children: entries.map((e) {
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: e.key.brandColor,
-                    borderRadius: BorderRadius.circular(3),
+      );
+    }
+
+    final entries = data.entries.toList();
+    final maxVal = entries.fold<double>(
+      0,
+      (prev, e) => e.value > prev ? e.value.toDouble() : prev,
+    );
+    final effectiveMaxY = maxVal <= 0 ? 100.0 : maxVal * 1.2;
+
+    return SizedBox(
+      height: height,
+      child: BarChart(
+        BarChartData(
+          maxY: effectiveMaxY,
+          gridData: FlGridData(
+            show: true,
+            drawVerticalLine: false,
+            horizontalInterval: effectiveMaxY / 4,
+            getDrawingHorizontalLine: (_) => FlLine(
+              color: cs.outline.withValues(alpha: 0.45),
+              strokeWidth: 1,
+              dashArray: [4, 4],
+            ),
+          ),
+          borderData: FlBorderData(show: false),
+          barTouchData: BarTouchData(
+            touchTooltipData: BarTouchTooltipData(
+              getTooltipColor: (_) => cs.surfaceContainerHigh,
+              getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                final pid = entries[group.x].key;
+                return BarTooltipItem(
+                  '${pid.displayName}\n${TokenDateUtils.formatCompactTokens(rod.toY.round())}',
+                  theme.textTheme.labelSmall!.copyWith(
+                    color: cs.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                );
+              },
+            ),
+          ),
+          titlesData: FlTitlesData(
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 44,
+                interval: effectiveMaxY / 4,
+                getTitlesWidget: (value, _) => Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Text(
+                    TokenDateUtils.formatCompactTokens(value.round()),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  e.key.displayName,
-                  style: theme.textTheme.labelSmall,
-                ),
-              ],
-            );
-          }).toList(),
+              ),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 26,
+                getTitlesWidget: (value, _) {
+                  final idx = value.round();
+                  if (idx < 0 || idx >= entries.length) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      entries[idx].key.displayName,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          barGroups: [
+            for (int i = 0; i < entries.length; i++)
+              BarChartGroupData(
+                x: i,
+                barRods: [
+                  BarChartRodData(
+                    toY: entries[i].value.toDouble(),
+                    color: entries[i].key.brandColor,
+                    width: 24,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(6),
+                    ),
+                  ),
+                ],
+              ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

@@ -1,293 +1,457 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:token_watch/core/constants/app_spacing.dart';
 import 'package:token_watch/domain/entities/provider_id.dart';
 import 'package:token_watch/domain/entities/settings_config.dart';
+import 'package:token_watch/presentation/providers/analytics_provider.dart';
 import 'package:token_watch/presentation/providers/settings_provider.dart';
 import 'package:token_watch/presentation/providers/usage_provider.dart';
-import 'package:token_watch/presentation/widgets/common/token_glass_card.dart';
+import 'package:token_watch/presentation/widgets/common/settings_section.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
     final settings = ref.watch(settingsNotifierProvider);
+    final settingsNotifier = ref.read(settingsNotifierProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-        flexibleSpace: ClipRRect(
-          borderRadius:
-              const BorderRadius.vertical(bottom: Radius.circular(16)),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Container(
-              color:
-                  Theme.of(context).colorScheme.surface.withValues(alpha: 0.7),
-            ),
-          ),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Settings')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: AppSpacing.pagePadding,
         children: [
-          _SectionCard(
-            title: 'Providers',
-            child: Column(
-              children: ProviderId.values.map((id) {
-                final enabled = settings.enabledProviders[id] ?? true;
-                return SwitchListTile(
-                  title: Text(id.displayName),
-                  hoverColor: Colors.transparent,
-                  thumbColor: WidgetStateProperty.resolveWith((states) {
-                    if (states.contains(WidgetState.selected)) {
-                      return Colors.white;
-                    }
-                    return Theme.of(context).colorScheme.onSurfaceVariant;
-                  }),
-                  activeTrackColor: Theme.of(context).colorScheme.primary,
-                  inactiveTrackColor:
-                      Theme.of(context).colorScheme.surfaceContainerHighest,
-                  value: enabled,
-                  onChanged: (v) => ref
-                      .read(settingsNotifierProvider.notifier)
-                      .toggleProvider(id, v),
-                );
-              }).toList(),
-            ),
-          ),
-          const Divider(),
-          _SectionCard(
-            title: 'Refresh',
-            child: ListTile(
-              title: const Text('Refresh Interval'),
-              subtitle: Text('${settings.refreshInterval.inMinutes} minutes'),
-              trailing: const Icon(Icons.chevron_right),
-              hoverColor: Colors.transparent,
-              onTap: () => _showRefreshIntervalDialog(context, ref, settings),
-            ),
-          ),
-          const Divider(),
-          _SectionCard(
-            title: 'Notifications',
-            child: SwitchListTile(
-              title: const Text('Usage Alerts'),
-              subtitle: const Text('Notify when approaching limits'),
-              hoverColor: Colors.transparent,
-              thumbColor: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.selected)) {
-                  return Colors.white;
-                }
-                return Theme.of(context).colorScheme.onSurfaceVariant;
-              }),
-              activeTrackColor: Theme.of(context).colorScheme.primary,
-              inactiveTrackColor:
-                  Theme.of(context).colorScheme.surfaceContainerHighest,
-              value: settings.notificationsEnabled,
-              onChanged: (v) => ref
-                  .read(settingsNotifierProvider.notifier)
-                  .setNotifications(v),
-            ),
-          ),
-          // Use Visibility to prevent layout crashes during state transitions.
-          // AnimatedCrossFade with SizedBox.shrink() causes size: MISSING errors.
-          Visibility(
-            visible: settings.notificationsEnabled,
-            child: _SectionCard(
-              title: 'Alert Threshold',
-              child: ListTile(
-                title: const Text('Alert Threshold'),
-                subtitle: Column(
+          // Appearance
+          SettingsSection(
+            title: 'Appearance',
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('${(settings.alertThreshold * 100).toInt()}%'),
-                    Slider(
-                      value: settings.alertThreshold,
-                      min: 0.5,
-                      max: 1.0,
-                      divisions: 10,
-                      label: '${(settings.alertThreshold * 100).toInt()}%',
-                      onChanged: (v) => ref
-                          .read(settingsNotifierProvider.notifier)
-                          .setAlertThreshold(v),
+                    Text('Theme', style: theme.textTheme.titleSmall),
+                    const SizedBox(height: AppSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerLow,
+                        borderRadius:
+                            BorderRadius.circular(AppSpacing.radiusMd),
+                        border: Border.all(
+                          color: theme.colorScheme.outline,
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          for (final entry in const [
+                            (
+                              ThemeMode.system,
+                              'System',
+                              Icons.brightness_auto_outlined
+                            ),
+                            (
+                              ThemeMode.light,
+                              'Light',
+                              Icons.light_mode_outlined
+                            ),
+                            (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined),
+                          ])
+                            Expanded(
+                              child: Tooltip(
+                                message: '${entry.$2} theme',
+                                child: GestureDetector(
+                                  onTap: () =>
+                                      settingsNotifier.setThemeMode(entry.$1),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 160),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                      horizontal: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      gradient: settings.themeMode == entry.$1
+                                          ? LinearGradient(
+                                              colors: [
+                                                theme.colorScheme.primary,
+                                                theme.colorScheme.secondary,
+                                              ],
+                                            )
+                                          : null,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          entry.$3,
+                                          size: 15,
+                                          color: settings.themeMode == entry.$1
+                                              ? theme.colorScheme.onPrimary
+                                              : theme
+                                                  .colorScheme.onSurfaceVariant,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              entry.$2,
+                                              style: theme.textTheme.labelMedium
+                                                  ?.copyWith(
+                                                color: settings.themeMode ==
+                                                        entry.$1
+                                                    ? theme
+                                                        .colorScheme.onPrimary
+                                                    : theme.colorScheme
+                                                        .onSurfaceVariant,
+                                                fontWeight:
+                                                    settings.themeMode ==
+                                                            entry.$1
+                                                        ? FontWeight.w600
+                                                        : FontWeight.w500,
+                                              ),
+                                              maxLines: 1,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-                hoverColor: Colors.transparent,
               ),
-            ),
+            ],
           ),
-          const Divider(),
-          _SectionCard(
-            title: 'Appearance',
-            child: ListTile(
-              title: const Text('Theme'),
-              subtitle: Text(settings.themeMode.name),
-              trailing: const Icon(Icons.chevron_right),
-              hoverColor: Colors.transparent,
-              onTap: () => _showThemeDialog(context, ref, settings),
-            ),
-          ),
-          const Divider(),
-          _SectionCard(
-            title: 'API Keys',
-            child: ListTile(
-              title: const Text('Manage API Keys'),
-              subtitle: const Text('Securely store provider credentials'),
-              trailing: const Icon(Icons.chevron_right),
-              hoverColor: Colors.transparent,
-              onTap: () => context.push('/settings/api-keys'),
-            ),
-          ),
-          const Divider(),
-          _SectionCard(
-            title: 'Data',
-            child: ListTile(
-              title: const Text('Clear Cache'),
-              subtitle: const Text('Remove all cached usage data'),
-              trailing: const Icon(Icons.delete_outline),
-              hoverColor: Colors.transparent,
-              onTap: () => _showClearCacheDialog(context, ref),
-            ),
-          ),
-          const Divider(),
-          const _SectionCard(
-            title: 'About',
-            child: ListTile(
-              title: Text('Token Watch'),
-              subtitle: Text('v0.1.0'),
-              trailing: Icon(Icons.info_outline),
-              hoverColor: Colors.transparent,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+          const SizedBox(height: AppSpacing.lg),
 
-/// Section card wrapper for settings
-class _SectionCard extends StatelessWidget {
-  final String title;
-  final Widget child;
-  const _SectionCard({required this.title, required this.child});
+          // Refresh & Synchronization
+          SettingsSection(
+            title: 'Refresh & Synchronization',
+            children: [
+              SwitchListTile.adaptive(
+                title: const Text('Auto-Refresh'),
+                subtitle: const Text('Periodically sync while app is active'),
+                value: settings.autoRefreshEnabled,
+                onChanged: settingsNotifier.setAutoRefresh,
+              ),
+              ListTile(
+                title: const Text('Refresh Interval'),
+                subtitle: Text('${settings.refreshInterval.inMinutes} minutes'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                enabled: settings.autoRefreshEnabled,
+                onTap: () => _showRefreshIntervalDialog(
+                  context,
+                  settingsNotifier,
+                  settings,
+                ),
+              ),
+              ListTile(
+                title: const Text('Sync Now'),
+                subtitle: const Text(
+                  'Fetch latest data from connected providers',
+                ),
+                trailing: const Icon(Icons.sync_rounded),
+                onTap: () async {
+                  await ref.read(usageNotifierProvider.notifier).refreshAll();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Synchronization complete')),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
 
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return TokenGlassCard(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      borderRadius: 12,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: cs.primary,
+          // Notifications
+          SettingsSection(
+            title: 'Notifications & Alerts',
+            children: [
+              SwitchListTile.adaptive(
+                title: const Text('Usage Alerts'),
+                subtitle: const Text('Alert when providers approach limits'),
+                value: settings.notificationsEnabled,
+                onChanged: settingsNotifier.setNotifications,
+              ),
+              if (settings.notificationsEnabled) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
                   ),
-            ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Alert Threshold',
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          Text(
+                            '${(settings.alertThreshold * 100).round()}%',
+                            style: theme.textTheme.labelLarge,
+                          ),
+                        ],
+                      ),
+                      Slider(
+                        value: settings.alertThreshold,
+                        min: 0.5,
+                        max: 1.0,
+                        divisions: 10,
+                        label: '${(settings.alertThreshold * 100).round()}%',
+                        onChanged: settingsNotifier.setAlertThreshold,
+                      ),
+                    ],
+                  ),
+                ),
+                for (final id in ProviderId.values)
+                  SwitchListTile.adaptive(
+                    dense: true,
+                    title: Text('${id.displayName} Alerts'),
+                    value: settings.perProviderAlerts[id] ?? true,
+                    onChanged: (v) =>
+                        settingsNotifier.toggleProviderAlert(id, v),
+                  ),
+              ],
+            ],
           ),
-          child,
+          const SizedBox(height: AppSpacing.lg),
+
+          // Data Management
+          SettingsSection(
+            title: 'Data Management',
+            children: [
+              ListTile(
+                title: const Text('Historical Retention'),
+                subtitle: Text(
+                  'Keep records for ${settings.retentionDays} days',
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () =>
+                    _showRetentionDialog(context, settingsNotifier, settings),
+              ),
+              ListTile(
+                title: const Text('Export Usage History (CSV)'),
+                subtitle: const Text('Copy historical usage records'),
+                trailing: const Icon(Icons.copy_rounded),
+                onTap: () async {
+                  final csv = await ref
+                      .read(analyticsNotifierProvider.notifier)
+                      .exportCsv();
+                  await Clipboard.setData(ClipboardData(text: csv));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Usage CSV copied')),
+                    );
+                  }
+                },
+              ),
+              ListTile(
+                title: const Text('Backup Settings (JSON)'),
+                subtitle: const Text('Copy non-secret settings configuration'),
+                trailing: const Icon(Icons.copy_rounded),
+                onTap: () async {
+                  final json = settingsNotifier.exportSettingsJson();
+                  await Clipboard.setData(ClipboardData(text: json));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Settings JSON copied')),
+                    );
+                  }
+                },
+              ),
+              ListTile(
+                title: const Text('Clear Snapshot Cache'),
+                subtitle: const Text('Remove cached provider snapshots'),
+                trailing: const Icon(Icons.delete_sweep_outlined),
+                onTap: () => _confirmAction(
+                  context,
+                  title: 'Clear Snapshot Cache?',
+                  message:
+                      'Cached snapshots will be removed. Your API keys and settings will remain intact.',
+                  onConfirm: () =>
+                      ref.read(usageNotifierProvider.notifier).clearCache(),
+                ),
+              ),
+              ListTile(
+                title: Text(
+                  'Clear Usage History',
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+                subtitle: const Text(
+                  'Delete all stored historical usage records',
+                ),
+                trailing: Icon(
+                  Icons.delete_outline_rounded,
+                  color: theme.colorScheme.error,
+                ),
+                onTap: () => _confirmAction(
+                  context,
+                  title: 'Clear Usage History?',
+                  message:
+                      'All locally stored historical usage records and activity logs will be permanently deleted.',
+                  onConfirm: () => ref
+                      .read(usageNotifierProvider.notifier)
+                      .clearUsageHistory(),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+
+          // Security
+          SettingsSection(
+            title: 'Security',
+            children: [
+              ListTile(
+                title: const Text('Manage Provider Credentials'),
+                subtitle: const Text(
+                  'Encrypted in iOS Keychain / Android Keystore',
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.go('/providers'),
+              ),
+              const ListTile(
+                title: Text('Privacy & Local Storage'),
+                subtitle: Text(
+                  'Token Watch sends no telemetry and communicates only with official AI provider APIs.',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+
+          // About
+          SettingsSection(
+            title: 'About',
+            children: [
+              ListTile(
+                title: const Text('View Onboarding'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push('/onboarding'),
+              ),
+              ListTile(
+                title: const Text('Open-Source Licenses'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: 'Token Watch',
+                  applicationVersion: '0.1.0+1',
+                ),
+              ),
+              const ListTile(
+                title: Text('Token Watch'),
+                subtitle: Text('Version 0.1.0+1 • AI Usage Observability'),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xl),
         ],
       ),
     );
   }
-}
 
-void _showRefreshIntervalDialog(
-    BuildContext context, WidgetRef ref, SettingsConfig settings) {
-  showDialog(
-    context: context,
-    builder: (ctx) => SimpleDialog(
-      title: const Text('Refresh Interval'),
-      children: [1, 5, 15, 30].map((m) {
-        return SimpleDialogOption(
-          onPressed: () {
-            ref
-                .read(settingsNotifierProvider.notifier)
-                .setRefreshInterval(Duration(minutes: m));
-            Navigator.pop(ctx);
-          },
-          child: Text('$m minute${m > 1 ? 's' : ''}'),
-        );
-      }).toList(),
-    ),
-  );
-}
+  Future<void> _showRefreshIntervalDialog(
+    BuildContext context,
+    SettingsNotifier notifier,
+    SettingsConfig current,
+  ) async {
+    const options = [1, 5, 15, 30];
+    final selected = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Refresh Interval'),
+        children: [
+          for (final mins in options)
+            ListTile(
+              title: Text('$mins minutes'),
+              trailing: current.refreshInterval.inMinutes == mins
+                  ? Icon(Icons.check_rounded,
+                      color: Theme.of(ctx).colorScheme.primary)
+                  : null,
+              onTap: () => Navigator.pop(ctx, mins),
+            ),
+        ],
+      ),
+    );
+    if (selected != null) {
+      await notifier.setRefreshInterval(Duration(minutes: selected));
+    }
+  }
 
-void _showThemeDialog(
-    BuildContext context, WidgetRef ref, SettingsConfig settings) {
-  showDialog(
-    context: context,
-    builder: (ctx) => SimpleDialog(
-      title: const Text('Theme'),
-      children: [
-        SimpleDialogOption(
-          onPressed: () {
-            ref
-                .read(settingsNotifierProvider.notifier)
-                .setThemeMode(ThemeMode.system);
-            Navigator.pop(ctx);
-          },
-          child: const Text('System'),
-        ),
-        SimpleDialogOption(
-          onPressed: () {
-            ref
-                .read(settingsNotifierProvider.notifier)
-                .setThemeMode(ThemeMode.light);
-            Navigator.pop(ctx);
-          },
-          child: const Text('Light'),
-        ),
-        SimpleDialogOption(
-          onPressed: () {
-            ref
-                .read(settingsNotifierProvider.notifier)
-                .setThemeMode(ThemeMode.dark);
-            Navigator.pop(ctx);
-          },
-          child: const Text('Dark'),
-        ),
-      ],
-    ),
-  );
-}
+  Future<void> _showRetentionDialog(
+    BuildContext context,
+    SettingsNotifier notifier,
+    SettingsConfig current,
+  ) async {
+    const options = [30, 90, 180, 365];
+    final selected = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Historical Retention'),
+        children: [
+          for (final days in options)
+            ListTile(
+              title: Text('$days days'),
+              trailing: current.retentionDays == days
+                  ? Icon(Icons.check_rounded,
+                      color: Theme.of(ctx).colorScheme.primary)
+                  : null,
+              onTap: () => Navigator.pop(ctx, days),
+            ),
+        ],
+      ),
+    );
+    if (selected != null) {
+      await notifier.setRetentionDays(selected);
+    }
+  }
 
-void _showClearCacheDialog(BuildContext context, WidgetRef ref) {
-  showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Clear Cache'),
-      content: const Text('This will remove all cached usage data. Continue?'),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-        FilledButton(
-          onPressed: () async {
-            ref.read(usageNotifierProvider.notifier).clearCache();
-            if (!ctx.mounted) return;
-            Navigator.pop(ctx);
-            final rootContext = Navigator.of(ctx).context;
-            if (rootContext.mounted) {
-              ScaffoldMessenger.of(rootContext).showSnackBar(
-                const SnackBar(content: Text('Cache cleared')),
-              );
-            }
-          },
-          child: const Text('Clear'),
-        ),
-      ],
-    ),
-  );
+  Future<void> _confirmAction(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required Future<void> Function() onConfirm,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await onConfirm();
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Done')));
+      }
+    }
+  }
 }

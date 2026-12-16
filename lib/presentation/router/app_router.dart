@@ -2,69 +2,104 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:token_watch/presentation/screens/dashboard/dashboard_screen.dart';
 import 'package:token_watch/presentation/screens/analytics/analytics_screen.dart';
-import 'package:token_watch/presentation/screens/settings/settings_screen.dart';
-import 'package:token_watch/presentation/screens/settings/api_key_management_screen.dart';
+import 'package:token_watch/presentation/screens/dashboard/dashboard_screen.dart';
+import 'package:token_watch/presentation/screens/onboarding/onboarding_screen.dart';
 import 'package:token_watch/presentation/screens/provider_detail/provider_detail_screen.dart';
+import 'package:token_watch/presentation/screens/providers/connect_provider_screen.dart';
+import 'package:token_watch/presentation/screens/providers/providers_screen.dart';
+import 'package:token_watch/presentation/screens/settings/api_key_management_screen.dart';
+import 'package:token_watch/presentation/screens/settings/settings_screen.dart';
+import 'package:token_watch/presentation/widgets/common/app_backdrop.dart';
 
-// Shell widget that provides bottom navigation for the first three routes
+/// Root navigation shell with a Floating Liquid Glass Pill Dock.
 class AppShell extends StatelessWidget {
-  final Widget child;
-  const AppShell({super.key, required this.child});
+  final StatefulNavigationShell navigationShell;
+
+  const AppShell({super.key, required this.navigationShell});
 
   @override
   Widget build(BuildContext context) {
-    final location = GoRouterState.of(context).uri.path;
-    int currentIndex = 0;
-    if (location.startsWith('/analytics')) currentIndex = 1;
-    if (location.startsWith('/settings')) currentIndex = 2;
-
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final cs = Theme.of(context).colorScheme;
+    final current = navigationShell.currentIndex;
 
-    return Scaffold(
-      body: SafeArea(child: child),
-      bottomNavigationBar: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: cs.shadow.withValues(alpha: 0.1),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+    return AppBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: navigationShell,
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
             child: Container(
-              color: cs.surface.withValues(alpha: 0.8),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _NavBarItem(
-                    icon: Icons.dashboard,
-                    label: 'Dashboard',
-                    isActive: currentIndex == 0,
-                    onTap: () => context.go('/dashboard'),
-                  ),
-                  _NavBarItem(
-                    icon: Icons.analytics,
-                    label: 'Analytics',
-                    isActive: currentIndex == 1,
-                    onTap: () => context.go('/analytics'),
-                  ),
-                  _NavBarItem(
-                    icon: Icons.settings,
-                    label: 'Settings',
-                    isActive: currentIndex == 2,
-                    onTap: () => context.go('/settings'),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.34 : 0.07),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
                   ),
                 ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: Container(
+                    height: 62,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? cs.surfaceContainer.withValues(alpha: 0.78)
+                          : Colors.white.withValues(alpha: 0.86),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.12)
+                            : Colors.white.withValues(alpha: 0.95),
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        _GlassTabItem(
+                          icon: Icons.home_outlined,
+                          activeIcon: Icons.home_rounded,
+                          label: 'Overview',
+                          selected: current == 0,
+                          onTap: () => navigationShell.goBranch(0,
+                              initialLocation: current == 0),
+                        ),
+                        _GlassTabItem(
+                          icon: Icons.bar_chart_outlined,
+                          activeIcon: Icons.bar_chart_rounded,
+                          label: 'Analytics',
+                          selected: current == 1,
+                          onTap: () => navigationShell.goBranch(1,
+                              initialLocation: current == 1),
+                        ),
+                        _GlassTabItem(
+                          icon: Icons.hub_outlined,
+                          activeIcon: Icons.hub_rounded,
+                          label: 'Providers',
+                          selected: current == 2,
+                          onTap: () => navigationShell.goBranch(2,
+                              initialLocation: current == 2),
+                        ),
+                        _GlassTabItem(
+                          icon: Icons.settings_outlined,
+                          activeIcon: Icons.settings_rounded,
+                          label: 'Settings',
+                          selected: current == 3,
+                          onTap: () => navigationShell.goBranch(3,
+                              initialLocation: current == 3),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -74,43 +109,67 @@ class AppShell extends StatelessWidget {
   }
 }
 
-class _NavBarItem extends StatelessWidget {
+class _GlassTabItem extends StatelessWidget {
   final IconData icon;
+  final IconData activeIcon;
   final String label;
-  final bool isActive;
+  final bool selected;
   final VoidCallback onTap;
 
-  const _NavBarItem({
+  const _GlassTabItem({
     required this.icon,
+    required this.activeIcon,
     required this.label,
-    required this.isActive,
+    required this.selected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final color = isActive ? cs.primary : cs.onSurfaceVariant;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final color = selected ? cs.primary : cs.onSurfaceVariant;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                color: color,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-              ),
+    return Expanded(
+      child: Tooltip(
+        message: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+            decoration: BoxDecoration(
+              color: selected
+                  ? cs.primary.withValues(alpha: 0.12)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
             ),
-          ],
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedScale(
+                  scale: selected ? 1.08 : 1.0,
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutBack,
+                  child: Icon(selected ? activeIcon : icon,
+                      size: 21, color: color),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 10.5,
+                    color: color,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -120,29 +179,80 @@ class _NavBarItem extends StatelessWidget {
 class AppRouter {
   AppRouter._();
 
-  // Singleton GoRouter — MUST NOT be recreated on rebuilds,
-  // otherwise navigation state is lost and user is sent back to initialLocation.
+  static final GlobalKey<NavigatorState> _rootNavigatorKey =
+      GlobalKey<NavigatorState>(debugLabel: 'root');
+
   static final GoRouter _router = GoRouter(
-    initialLocation: '/dashboard',
+    navigatorKey: _rootNavigatorKey,
+    initialLocation: '/overview',
     routes: [
-      ShellRoute(
-        builder: (context, state, child) => AppShell(child: child),
-        routes: [
-          GoRoute(
-              path: '/dashboard', builder: (c, s) => const DashboardScreen()),
-          GoRoute(
-              path: '/analytics', builder: (c, s) => const AnalyticsScreen()),
-          GoRoute(path: '/settings', builder: (c, s) => const SettingsScreen()),
-          GoRoute(
-            path: '/settings/api-keys',
-            builder: (c, s) => const ApiKeyManagementScreen(),
+      GoRoute(
+        path: '/dashboard',
+        redirect: (_, __) => '/overview',
+      ),
+      GoRoute(
+        path: '/onboarding',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (c, s) => const AppBackdrop(child: OnboardingScreen()),
+      ),
+      GoRoute(
+        path: '/provider/:id',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (c, s) {
+          final id = s.pathParameters['id'] ?? 'openai';
+          return AppBackdrop(child: ProviderDetailScreen(providerIdString: id));
+        },
+      ),
+      GoRoute(
+        path: '/providers/connect/:id',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (c, s) {
+          final id = s.pathParameters['id'] ?? 'openai';
+          return AppBackdrop(
+              child: ConnectProviderScreen(providerIdString: id));
+        },
+      ),
+      GoRoute(
+        path: '/settings/api-keys',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (c, s) => const AppBackdrop(child: ApiKeyManagementScreen()),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return AppShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/overview',
+                builder: (c, s) => const DashboardScreen(),
+              ),
+            ],
           ),
-          GoRoute(
-            path: '/provider/:id',
-            builder: (c, s) {
-              final id = s.pathParameters['id'] ?? '';
-              return ProviderDetailScreen(providerIdString: id);
-            },
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/analytics',
+                builder: (c, s) => const AnalyticsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/providers',
+                builder: (c, s) => const ProvidersScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/settings',
+                builder: (c, s) => const SettingsScreen(),
+              ),
+            ],
           ),
         ],
       ),

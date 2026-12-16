@@ -1,176 +1,184 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:token_watch/domain/engine/provider_engine.dart';
 import 'package:token_watch/domain/entities/provider_id.dart';
 import 'package:token_watch/domain/entities/provider_snapshot.dart';
+import 'package:token_watch/domain/entities/settings_config.dart';
+import 'package:token_watch/domain/services/analytics_service.dart';
+import 'package:token_watch/presentation/providers/engine_provider.dart';
+import 'package:token_watch/presentation/providers/settings_provider.dart';
+import 'package:token_watch/presentation/providers/usage_provider.dart';
 
-final analyticsNotifierProvider =
-    StateNotifierProvider<AnalyticsNotifier, AnalyticsState>((ref) {
-  return AnalyticsNotifier();
-});
+enum AnalyticsPeriod {
+  today('Today'),
+  sevenDays('7D'),
+  thirtyDays('30D'),
+  ninetyDays('90D'),
+  custom('Custom');
 
-final analyticsStateProvider = Provider<AnalyticsState>((ref) {
-  return ref.watch(analyticsNotifierProvider);
-});
-
-final usageTrendProvider = Provider<List<UsageDataPoint>>((ref) {
-  final state = ref.watch(analyticsNotifierProvider);
-  return state.trendData;
-});
-
-final usageBreakdownProvider = Provider<Map<ProviderId, double>>((ref) {
-  final state = ref.watch(analyticsNotifierProvider);
-  return state.usageByProvider;
-});
-
-class UsageDataPoint {
-  final DateTime date;
-  final int tokenCount;
-  final double cost;
-
-  const UsageDataPoint({
-    required this.date,
-    required this.tokenCount,
-    required this.cost,
-  });
+  final String label;
+  const AnalyticsPeriod(this.label);
 }
-
-enum AnalyticsPeriod { day, week }
 
 class AnalyticsState {
   final AnalyticsPeriod selectedPeriod;
-  final Map<ProviderId, double> usageByProvider;
-  final List<UsageDataPoint> trendData;
-  final double totalCost;
-  final DateTime? peakUsageDate;
-  final int totalTokens;
-  final int totalProviders;
+  final DateTimeRange dateRange;
+  final AnalyticsSummary summary;
+  final bool isLoading;
 
-  AnalyticsState({
+  const AnalyticsState({
     required this.selectedPeriod,
-    required this.usageByProvider,
-    required this.trendData,
-    required this.totalCost,
-    this.peakUsageDate,
-    this.totalTokens = 0,
-    this.totalProviders = 0,
+    required this.dateRange,
+    required this.summary,
+    this.isLoading = false,
   });
 
   factory AnalyticsState.initial() {
+    final now = DateTime.now();
     return AnalyticsState(
-      selectedPeriod: AnalyticsPeriod.week,
-      usageByProvider: const {},
-      trendData: const [],
-      totalCost: 0.0,
-      peakUsageDate: null,
+      selectedPeriod: AnalyticsPeriod.sevenDays,
+      dateRange: DateTimeRange(
+        start: DateTime(
+          now.year,
+          now.month,
+          now.day,
+        ).subtract(const Duration(days: 6)),
+        end: now,
+      ),
+      summary: const AnalyticsSummary(),
     );
   }
 
   AnalyticsState copyWith({
     AnalyticsPeriod? selectedPeriod,
-    Map<ProviderId, double>? usageByProvider,
-    List<UsageDataPoint>? trendData,
-    double? totalCost,
-    DateTime? peakUsageDate,
-    int? totalTokens,
-    int? totalProviders,
+    DateTimeRange? dateRange,
+    AnalyticsSummary? summary,
+    bool? isLoading,
   }) {
     return AnalyticsState(
       selectedPeriod: selectedPeriod ?? this.selectedPeriod,
-      usageByProvider: usageByProvider ?? this.usageByProvider,
-      trendData: trendData ?? this.trendData,
-      totalCost: totalCost ?? this.totalCost,
-      peakUsageDate: peakUsageDate ?? this.peakUsageDate,
-      totalTokens: totalTokens ?? this.totalTokens,
-      totalProviders: totalProviders ?? this.totalProviders,
+      dateRange: dateRange ?? this.dateRange,
+      summary: summary ?? this.summary,
+      isLoading: isLoading ?? this.isLoading,
     );
   }
 }
 
-class AnalyticsNotifier extends StateNotifier<AnalyticsState> {
-  AnalyticsNotifier() : super(AnalyticsState.initial());
+final analyticsServiceProvider = Provider<AnalyticsService>(
+  (ref) => AnalyticsService(),
+);
 
-  void setDateRange(AnalyticsPeriod period) {
-    state = state.copyWith(selectedPeriod: period);
+final analyticsNotifierProvider =
+    StateNotifierProvider<AnalyticsNotifier, AnalyticsState>((ref) {
+  final engine = ref.watch(providerEngineProvider);
+  final service = ref.watch(analyticsServiceProvider);
+  final notifier = AnalyticsNotifier(
+    engine: engine,
+    service: service,
+    getSnapshots: () => ref.read(usageNotifierProvider).snapshots,
+    getEnabledMap: () => ref.read(settingsNotifierProvider).enabledProviders,
+  );
+  ref.listen<UsageState>(usageNotifierProvider, (_, __) {
+    notifier.recompute();
+  });
+  ref.listen<SettingsConfig>(settingsNotifierProvider, (prev, next) {
+    if (prev?.enabledProviders != next.enabledProviders) {
+      notifier.recompute();
+    }
+  });
+  return notifier;
+});
+
+class AnalyticsNotifier extends StateNotifier<AnalyticsState> {
+  final ProviderEngine _engine;
+  final AnalyticsService _service;
+  final Map<ProviderId, ProviderSnapshot> Function() _getSnapshots;
+  final Map<ProviderId, bool> Function() _getEnabledMap;
+
+  AnalyticsNotifier({
+    required ProviderEngine engine,
+    required AnalyticsService service,
+    required Map<ProviderId, ProviderSnapshot> Function() getSnapshots,
+    required Map<ProviderId, bool> Function() getEnabledMap,
+  })  : _engine = engine,
+        _service = service,
+        _getSnapshots = getSnapshots,
+        _getEnabledMap = getEnabledMap,
+        super(AnalyticsState.initial()) {
+    recompute();
   }
 
-  void computeFromSnapshots(Map<ProviderId, ProviderSnapshot> snapshots) {
-    if (snapshots.isEmpty) {
-      state = AnalyticsState.initial();
-      return;
-    }
+  Future<void> setPeriod(
+    AnalyticsPeriod period, {
+    DateTimeRange? customRange,
+  }) async {
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final range = switch (period) {
+      AnalyticsPeriod.today => DateTimeRange(start: todayStart, end: now),
+      AnalyticsPeriod.sevenDays => DateTimeRange(
+          start: todayStart.subtract(const Duration(days: 6)),
+          end: now,
+        ),
+      AnalyticsPeriod.thirtyDays => DateTimeRange(
+          start: todayStart.subtract(const Duration(days: 29)),
+          end: now,
+        ),
+      AnalyticsPeriod.ninetyDays => DateTimeRange(
+          start: todayStart.subtract(const Duration(days: 89)),
+          end: now,
+        ),
+      AnalyticsPeriod.custom => customRange ?? state.dateRange,
+    };
 
-    // Compute usage by provider: session percent per provider
-    final usageByProvider = <ProviderId, double>{};
-    for (final entry in snapshots.entries) {
-      usageByProvider[entry.key] = entry.value.sessionPercent;
-    }
+    state = state.copyWith(selectedPeriod: period, dateRange: range);
+    await recompute();
+  }
 
-    // Total stats
-    final totalTokens =
-        snapshots.values.fold(0, (sum, s) => sum + (s.sessionUsed ?? 0));
-    final totalCost =
-        snapshots.values.fold(0.0, (sum, s) => sum + (s.estimatedCost ?? 0.0));
+  Future<void> recompute() async {
+    state = state.copyWith(isLoading: true);
+    try {
+      final enabled = _getEnabledMap();
+      final snapshots = _getSnapshots();
+      final rawHistory = await _engine.getUsageHistory();
+      if (!mounted) return;
+      final filteredHistory =
+          rawHistory.where((s) => enabled[s.providerId] ?? true).toList();
 
-    // Find peak usage provider
-    ProviderId? peakProvider;
-    double peakPercent = 0;
-    for (final entry in usageByProvider.entries) {
-      if (entry.value > peakPercent) {
-        peakPercent = entry.value;
-        peakProvider = entry.key;
+      final current = Map<ProviderId, ProviderSnapshot>.fromEntries(
+        snapshots.entries.where((e) => enabled[e.key] ?? true),
+      );
+
+      final summary = _service.computeSummary(
+        history: filteredHistory,
+        currentSnapshots: current,
+        from: state.dateRange.start,
+        to: state.dateRange.end,
+      );
+
+      if (mounted) {
+        state = state.copyWith(summary: summary, isLoading: false);
+      }
+    } catch (_) {
+      if (mounted) {
+        state = state.copyWith(isLoading: false);
       }
     }
+  }
 
-    // Generate trend data based on selected period
-    final now = DateTime.now();
-    final days = _daysForPeriod(state.selectedPeriod);
-    final trendData = <UsageDataPoint>[];
-
-    for (int i = 0; i < days; i++) {
-      final date = now.subtract(Duration(days: days - i - 1));
-      // Distribute total usage across period (simple linear model)
-      final tokensPerDay = days > 0 ? (totalTokens / days).toInt() : 0;
-      final accumulativeTokens = tokensPerDay * (i + 1);
-      trendData.add(UsageDataPoint(
-        date: date,
-        tokenCount: accumulativeTokens,
-        cost: totalCost * (i + 1) / days,
-      ));
-    }
-
-    state = state.copyWith(
-      usageByProvider: usageByProvider,
-      trendData: trendData,
-      totalCost: totalCost,
-      totalTokens: totalTokens,
-      totalProviders: snapshots.length,
-      peakUsageDate: peakProvider != null ? DateTime.now() : null,
+  Future<String> exportCsv() async {
+    final history = await _engine.getUsageHistory(
+      from: state.dateRange.start,
+      to: state.dateRange.end,
     );
+    return _service.exportCsv(history);
   }
 
-  int _daysForPeriod(AnalyticsPeriod period) {
-    switch (period) {
-      case AnalyticsPeriod.day:
-        return 1;
-      case AnalyticsPeriod.week:
-        return 7;
-    }
-  }
-
-  String periodLabel(AnalyticsPeriod period) {
-    switch (period) {
-      case AnalyticsPeriod.day:
-        return 'Day';
-      case AnalyticsPeriod.week:
-        return 'Week';
-    }
-  }
-
-  String periodShortLabel(AnalyticsPeriod period) {
-    switch (period) {
-      case AnalyticsPeriod.day:
-        return 'D';
-      case AnalyticsPeriod.week:
-        return 'W';
-    }
+  Future<String> exportJson() async {
+    final history = await _engine.getUsageHistory(
+      from: state.dateRange.start,
+      to: state.dateRange.end,
+    );
+    return _service.exportJson(history);
   }
 }

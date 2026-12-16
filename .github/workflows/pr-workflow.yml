@@ -3,21 +3,20 @@ on:
   pull_request:
     branches: [ '**' ]
 
-# Cancel in-progress runs for the same PR if a new commit is pushed
 concurrency:
   group: pr-${{ github.head_ref }}
   cancel-in-progress: true
 
 jobs:
   validate-pr:
-    name: PR Validation
+    name: Analyze, Test & Android Build
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # Fetch full history for better analysis/coverage
+          fetch-depth: 0
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -28,19 +27,17 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Code Quality Checks
-        run: |
-          flutter analyze --no-fatal-infos
-          dart format --set-exit-if-changed lib/ test/
+      - name: Verify Formatting
+        run: dart format --output=none --set-exit-if-changed lib/ test/
+
+      - name: Static Analysis
+        run: flutter analyze --no-fatal-infos
 
       - name: Run Tests
         run: flutter test --coverage
 
-      - name: Build Android
+      - name: Build Android APK
         run: flutter build apk --debug
-
-      - name: Build iOS
-        run: flutter build ios --debug --no-codesign
 
       - name: Upload Coverage Report
         if: always()
@@ -48,3 +45,23 @@ jobs:
         with:
           name: coverage-report
           path: coverage/
+
+  build-ios:
+    name: iOS Build Verification
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS (no codesign)
+        run: flutter build ios --debug --no-codesign

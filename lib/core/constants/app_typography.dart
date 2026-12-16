@@ -1,99 +1,89 @@
 import 'package:flutter/material.dart';
 
-/// Typography system.
-///
-/// Uses Flutter's system font stack (no remote/bundled fonts required).
+/// Typography scale with crisp hierarchy and tabular numerals for metrics.
 class AppTypography {
   AppTypography._();
 
-  // Keep these nullable so TextStyle(fontFamily: null) uses system fonts.
-  static const String? _headingFont = null;
-  static const String? _bodyFont = null;
+  static const String fontFamily = 'PlusJakartaSans';
+
+  static const List<FontFeature> tabularFigures = [
+    FontFeature.tabularFigures(),
+  ];
 
   static const TextTheme textTheme = TextTheme(
-    displayLarge: TextStyle(
-      fontSize: 57,
-      fontWeight: FontWeight.w400,
-      fontFamily: _headingFont,
-      letterSpacing: -0.25,
-    ),
-    displayMedium: TextStyle(
-      fontSize: 45,
-      fontWeight: FontWeight.w400,
-      fontFamily: _headingFont,
-    ),
     displaySmall: TextStyle(
-      fontSize: 36,
-      fontWeight: FontWeight.w400,
-      fontFamily: _headingFont,
-    ),
-    headlineLarge: TextStyle(
-      fontSize: 32,
-      fontWeight: FontWeight.w500,
-      fontFamily: _headingFont,
-    ),
-    headlineMedium: TextStyle(
+      fontFamily: fontFamily,
       fontSize: 28,
-      fontWeight: FontWeight.w500,
-      fontFamily: _headingFont,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.6,
+      height: 1.15,
+      fontFeatures: tabularFigures,
     ),
     headlineSmall: TextStyle(
-      fontSize: 24,
-      fontWeight: FontWeight.w500,
-      fontFamily: _headingFont,
+      fontFamily: fontFamily,
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.4,
+      height: 1.2,
     ),
     titleLarge: TextStyle(
-      fontSize: 22,
+      fontFamily: fontFamily,
+      fontSize: 18,
       fontWeight: FontWeight.w600,
-      fontFamily: _headingFont,
+      letterSpacing: -0.2,
+      height: 1.25,
     ),
     titleMedium: TextStyle(
+      fontFamily: fontFamily,
       fontSize: 16,
       fontWeight: FontWeight.w600,
-      fontFamily: _bodyFont,
-      letterSpacing: 0.15,
+      letterSpacing: -0.15,
+      height: 1.3,
     ),
     titleSmall: TextStyle(
+      fontFamily: fontFamily,
       fontSize: 14,
       fontWeight: FontWeight.w600,
-      fontFamily: _bodyFont,
-      letterSpacing: 0.1,
+      letterSpacing: -0.1,
+      height: 1.3,
     ),
     bodyLarge: TextStyle(
-      fontSize: 16,
+      fontFamily: fontFamily,
+      fontSize: 15,
       fontWeight: FontWeight.w400,
-      fontFamily: _bodyFont,
-      letterSpacing: 0.5,
+      height: 1.45,
     ),
     bodyMedium: TextStyle(
+      fontFamily: fontFamily,
       fontSize: 14,
       fontWeight: FontWeight.w400,
-      fontFamily: _bodyFont,
-      letterSpacing: 0.25,
+      height: 1.4,
     ),
     bodySmall: TextStyle(
+      fontFamily: fontFamily,
       fontSize: 12,
       fontWeight: FontWeight.w400,
-      fontFamily: _bodyFont,
-      letterSpacing: 0.4,
+      height: 1.35,
     ),
     labelLarge: TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.w500,
-      fontFamily: _bodyFont,
+      fontFamily: fontFamily,
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
       letterSpacing: 0.1,
     ),
     labelMedium: TextStyle(
+      fontFamily: fontFamily,
       fontSize: 12,
       fontWeight: FontWeight.w500,
-      fontFamily: _bodyFont,
-      letterSpacing: 0.5,
+      letterSpacing: 0.1,
+      fontFeatures: tabularFigures,
     ),
     labelSmall: TextStyle(
+      fontFamily: fontFamily,
       fontSize: 11,
       fontWeight: FontWeight.w500,
-      fontFamily: _bodyFont,
-      letterSpacing: 0.5,
+      letterSpacing: 0.2,
+      fontFeatures: tabularFigures,
     ),
   );
 }

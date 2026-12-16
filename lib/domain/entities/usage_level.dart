@@ -5,8 +5,7 @@ enum UsageLevel {
   healthy,
   approaching,
   nearLimit,
-  exceeded,
-  ;
+  exceeded;
 
   static UsageLevel fromPercent(double percent) {
     final p = percent.clamp(0.0, 100.0);

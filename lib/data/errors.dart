@@ -1,34 +1,85 @@
-// Base error types for the data layer to propagate meaningful domain errors.
-
-class ApiError extends Error {
-  final int statusCode;
+/// Typed exception hierarchy for Token Watch data and provider layers.
+sealed class AppException implements Exception {
   final String message;
-  ApiError(this.statusCode, this.message);
+  final String? userMessage;
+  final Object? cause;
+
+  const AppException(this.message, {this.userMessage, this.cause});
+
+  String get displayMessage => userMessage ?? message;
+
+  @override
+  String toString() => '$runtimeType: $message';
+}
+
+class AuthError extends AppException {
+  final int statusCode;
+  const AuthError(this.statusCode, super.message,
+      {super.userMessage, super.cause});
+
+  @override
+  String toString() => 'AuthError($statusCode): $message';
+}
+
+class AuthorizationError extends AppException {
+  final int statusCode;
+  const AuthorizationError(this.statusCode, super.message,
+      {super.userMessage, super.cause});
+
+  @override
+  String toString() => 'AuthorizationError($statusCode): $message';
+}
+
+class RateLimitError extends AppException {
+  final int statusCode;
+  final Duration? retryAfter;
+  const RateLimitError(this.statusCode, super.message,
+      {this.retryAfter, super.userMessage, super.cause});
+
+  @override
+  String toString() =>
+      'RateLimitError($statusCode, retryAfter=$retryAfter): $message';
+}
+
+class NetworkError extends AppException {
+  const NetworkError(super.message, {super.userMessage, super.cause});
+}
+
+class TimeoutError extends AppException {
+  const TimeoutError(super.message, {super.userMessage, super.cause});
+}
+
+class ServerError extends AppException {
+  final int statusCode;
+  const ServerError(this.statusCode, super.message,
+      {super.userMessage, super.cause});
+
+  @override
+  String toString() => 'ServerError($statusCode): $message';
+}
+
+class ApiError extends AppException {
+  final int statusCode;
+  const ApiError(this.statusCode, super.message,
+      {super.userMessage, super.cause});
+
   @override
   String toString() => 'ApiError($statusCode): $message';
 }
 
-class RateLimitError extends ApiError {
-  final Duration? retryAfter;
-  RateLimitError(super.statusCode, super.message, {this.retryAfter});
-  @override
-  String toString() => 'RateLimitError: retryAfter=$retryAfter, $message';
+class ParseError extends AppException {
+  const ParseError(super.message, {super.userMessage, super.cause});
 }
 
-class AuthError extends ApiError {
-  AuthError(super.statusCode, super.message);
+class UnsupportedFeatureError extends AppException {
+  const UnsupportedFeatureError(super.message,
+      {super.userMessage, super.cause});
 }
 
-class StorageError extends Error {
-  final String message;
-  StorageError(this.message);
-  @override
-  String toString() => 'StorageError: $message';
+class ConfigurationError extends AppException {
+  const ConfigurationError(super.message, {super.userMessage, super.cause});
 }
 
-class ParseError extends Error {
-  final String rawResponse;
-  ParseError(this.rawResponse);
-  @override
-  String toString() => 'ParseError: $rawResponse';
+class StorageError extends AppException {
+  const StorageError(super.message, {super.userMessage, super.cause});
 }

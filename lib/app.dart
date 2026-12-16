@@ -14,6 +14,7 @@ class TokenWatchApp extends ConsumerWidget {
 
     return MaterialApp.router(
       title: 'Token Watch',
+      debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
