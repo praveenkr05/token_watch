@@ -182,82 +182,87 @@ class AppRouter {
   static final GlobalKey<NavigatorState> _rootNavigatorKey =
       GlobalKey<NavigatorState>(debugLabel: 'root');
 
-  static final GoRouter _router = GoRouter(
-    navigatorKey: _rootNavigatorKey,
-    initialLocation: '/overview',
-    routes: [
-      GoRoute(
-        path: '/dashboard',
-        redirect: (_, __) => '/overview',
-      ),
-      GoRoute(
-        path: '/onboarding',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (c, s) => const AppBackdrop(child: OnboardingScreen()),
-      ),
-      GoRoute(
-        path: '/provider/:id',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (c, s) {
-          final id = s.pathParameters['id'] ?? 'openai';
-          return AppBackdrop(child: ProviderDetailScreen(providerIdString: id));
-        },
-      ),
-      GoRoute(
-        path: '/providers/connect/:id',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (c, s) {
-          final id = s.pathParameters['id'] ?? 'openai';
-          return AppBackdrop(
-              child: ConnectProviderScreen(providerIdString: id));
-        },
-      ),
-      GoRoute(
-        path: '/settings/api-keys',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (c, s) => const AppBackdrop(child: ApiKeyManagementScreen()),
-      ),
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) {
-          return AppShell(navigationShell: navigationShell);
-        },
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/overview',
-                builder: (c, s) => const DashboardScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/analytics',
-                builder: (c, s) => const AnalyticsScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/providers',
-                builder: (c, s) => const ProvidersScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/settings',
-                builder: (c, s) => const SettingsScreen(),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ],
-  );
+  static final GoRouter _router = createRouter();
+
+  static GoRouter createRouter({String initialLocation = '/overview'}) {
+    return GoRouter(
+      navigatorKey: _rootNavigatorKey,
+      initialLocation: initialLocation,
+      routes: [
+        GoRoute(
+          path: '/dashboard',
+          redirect: (_, __) => '/overview',
+        ),
+        GoRoute(
+          path: '/onboarding',
+          parentNavigatorKey: _rootNavigatorKey,
+          builder: (c, s) => const AppBackdrop(child: OnboardingScreen()),
+        ),
+        GoRoute(
+          path: '/provider/:id',
+          parentNavigatorKey: _rootNavigatorKey,
+          builder: (c, s) {
+            final id = s.pathParameters['id'] ?? 'openai';
+            return AppBackdrop(
+                child: ProviderDetailScreen(providerIdString: id));
+          },
+        ),
+        GoRoute(
+          path: '/providers/connect/:id',
+          parentNavigatorKey: _rootNavigatorKey,
+          builder: (c, s) {
+            final id = s.pathParameters['id'] ?? 'openai';
+            return AppBackdrop(
+                child: ConnectProviderScreen(providerIdString: id));
+          },
+        ),
+        GoRoute(
+          path: '/settings/api-keys',
+          parentNavigatorKey: _rootNavigatorKey,
+          builder: (c, s) => const AppBackdrop(child: ApiKeyManagementScreen()),
+        ),
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) {
+            return AppShell(navigationShell: navigationShell);
+          },
+          branches: [
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/overview',
+                  builder: (c, s) => const DashboardScreen(),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/analytics',
+                  builder: (c, s) => const AnalyticsScreen(),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/providers',
+                  builder: (c, s) => const ProvidersScreen(),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/settings',
+                  builder: (c, s) => const SettingsScreen(),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 
   static GoRouter get router => _router;
 }

@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:token_watch/data/datasources/local/hive_datasource.dart';
 import 'package:token_watch/presentation/providers/engine_provider.dart';
+import 'package:token_watch/presentation/router/app_router.dart';
 
 import 'app.dart';
 import 'providers/providers.dart';
@@ -86,11 +87,18 @@ void main() async {
     ],
   );
 
+  final initialSettings = (await hiveDatasource.getSettings())?.toEntity();
+  final initialRoute = (initialSettings?.hasCompletedOnboarding ?? false)
+      ? '/overview'
+      : '/onboarding';
+
   registerAllProviders();
   runApp(
     UncontrolledProviderScope(
       container: container,
-      child: const TokenWatchApp(),
+      child: TokenWatchApp(
+        router: AppRouter.createRouter(initialLocation: initialRoute),
+      ),
     ),
   );
 }

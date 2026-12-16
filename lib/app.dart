@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:token_watch/core/theme/app_theme.dart';
@@ -5,7 +6,9 @@ import 'package:token_watch/presentation/router/app_router.dart';
 import 'package:token_watch/presentation/providers/settings_provider.dart';
 
 class TokenWatchApp extends ConsumerWidget {
-  const TokenWatchApp({super.key});
+  final GoRouter? router;
+
+  const TokenWatchApp({super.key, this.router});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -18,7 +21,7 @@ class TokenWatchApp extends ConsumerWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
-      routerConfig: AppRouter.router,
+      routerConfig: router ?? AppRouter.router,
     );
   }
 }

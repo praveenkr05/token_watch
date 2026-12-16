@@ -66,6 +66,14 @@ class _ProviderLogoPainter extends CustomPainter {
         _paintOpenRouter(canvas, size);
       case ProviderId.deepseek:
         _paintDeepSeek(canvas, size);
+      case ProviderId.xai:
+        _paintXai(canvas, size);
+      case ProviderId.moonshot:
+        _paintMoonshot(canvas, size);
+      case ProviderId.zai:
+        _paintZai(canvas, size);
+      case ProviderId.chutes:
+        _paintChutes(canvas, size);
     }
   }
 
@@ -236,6 +244,82 @@ class _ProviderLogoPainter extends CustomPainter {
       ..close();
     canvas.drawPath(body, fill);
     canvas.drawCircle(Offset(w * 0.32, h * 0.48), w * 0.055, cutout);
+  }
+
+  void _paintXai(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.13
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawLine(
+      Offset(w * 0.22, h * 0.20),
+      Offset(w * 0.78, h * 0.80),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(w * 0.78, h * 0.20),
+      Offset(w * 0.22, h * 0.80),
+      stroke,
+    );
+  }
+
+  void _paintMoonshot(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final fill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final outer = Path()
+      ..addOval(Rect.fromCircle(
+          center: Offset(w * 0.48, h * 0.50), radius: w * 0.34));
+    final inner = Path()
+      ..addOval(Rect.fromCircle(
+          center: Offset(w * 0.62, h * 0.42), radius: w * 0.28));
+    final crescent = Path.combine(PathOperation.difference, outer, inner);
+    canvas.drawPath(crescent, fill);
+    canvas.drawCircle(Offset(w * 0.74, h * 0.28), w * 0.06, fill);
+  }
+
+  void _paintZai(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.125
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final path = Path()
+      ..moveTo(w * 0.22, h * 0.24)
+      ..lineTo(w * 0.78, h * 0.24)
+      ..lineTo(w * 0.22, h * 0.76)
+      ..lineTo(w * 0.78, h * 0.76);
+    canvas.drawPath(path, stroke);
+  }
+
+  void _paintChutes(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.115
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    for (final y in [0.28, 0.50, 0.72]) {
+      final path = Path()
+        ..moveTo(w * 0.20, h * (y - 0.08))
+        ..lineTo(w * 0.50, h * (y + 0.08))
+        ..lineTo(w * 0.80, h * (y - 0.08));
+      canvas.drawPath(path, stroke);
+    }
   }
 
   @override
