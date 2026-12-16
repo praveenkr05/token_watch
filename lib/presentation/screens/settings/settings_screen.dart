@@ -151,30 +151,34 @@ class SettingsScreen extends ConsumerWidget {
                     final masked = apiKeysState.maskedKeyFor(id);
                     return ListTile(
                       leading: ProviderIcon(providerId: id, radius: 16),
-                      title: Text(id.displayName),
+                      title: Text(
+                        id.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       subtitle: Text(
                         !isEnabled
-                            ? 'Hidden in app'
+                            ? 'Hidden'
                             : (isConfigured
-                                ? (masked ?? 'Key configured')
-                                : 'Enabled • No API key'),
+                                ? (masked ?? 'Configured')
+                                : 'No API key'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Tooltip(
-                            message: 'Configure ${id.displayName} API key',
-                            child: TextButton(
-                              onPressed: () =>
-                                  context.push('/providers/connect/${id.id}'),
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 8),
-                              ),
-                              child: Text(isConfigured ? 'Key' : 'Add Key'),
+                          IconButton(
+                            tooltip: isConfigured
+                                ? 'Edit ${id.displayName} API key'
+                                : 'Add ${id.displayName} API key',
+                            onPressed: () =>
+                                context.push('/providers/connect/${id.id}'),
+                            icon: Icon(
+                              isConfigured
+                                  ? Icons.vpn_key_rounded
+                                  : Icons.vpn_key_outlined,
+                              size: 20,
                             ),
                           ),
                           Switch(

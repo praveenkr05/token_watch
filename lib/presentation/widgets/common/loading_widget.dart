@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:token_watch/core/constants/app_spacing.dart';
+import 'package:token_watch/presentation/widgets/common/hourglass_loader.dart';
 import 'package:token_watch/presentation/widgets/common/token_glass_card.dart';
 
 class TokenLoadingWidget extends StatefulWidget {
@@ -41,11 +42,7 @@ class _TokenLoadingWidgetState extends State<TokenLoadingWidget>
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(AppSpacing.md),
-          child: SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
+          child: HourglassLoader(size: 28),
         ),
       );
     }

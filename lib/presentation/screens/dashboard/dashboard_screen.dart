@@ -16,6 +16,7 @@ import 'package:token_watch/presentation/providers/usage_provider.dart';
 import 'package:token_watch/presentation/widgets/cards/provider_card.dart';
 import 'package:token_watch/presentation/widgets/charts/trend_line_chart.dart';
 import 'package:token_watch/presentation/widgets/common/empty_state.dart';
+import 'package:token_watch/presentation/widgets/common/hourglass_loader.dart';
 import 'package:token_watch/presentation/widgets/common/loading_widget.dart';
 import 'package:token_watch/presentation/widgets/common/section_header.dart';
 import 'package:token_watch/presentation/widgets/common/telemetry_ring.dart';
@@ -79,29 +80,11 @@ class DashboardScreen extends ConsumerWidget {
         titleSpacing: AppSpacing.md,
         title: Row(
           children: [
-            Container(
+            Image.asset(
+              'assets/images/token_watch_logo.png',
               width: 32,
               height: 32,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [cs.primary, cs.secondary],
-                ),
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: cs.primary.withValues(alpha: 0.25),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.token_rounded,
-                size: 18,
-                color: Colors.white,
-              ),
+              fit: BoxFit.contain,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -148,11 +131,7 @@ class DashboardScreen extends ConsumerWidget {
                   ? null
                   : () => ref.read(usageNotifierProvider.notifier).refreshAll(),
               child: usageState.refreshState == RefreshState.loading
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const HourglassLoader(size: 18)
                   : const Icon(Icons.refresh_rounded, size: 19),
             ),
           ),

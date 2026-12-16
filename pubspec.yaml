@@ -26,6 +26,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/token_watch_logo.png
   fonts:
     - family: PlusJakartaSans
       fonts:

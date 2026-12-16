@@ -12,6 +12,7 @@ import 'package:token_watch/presentation/providers/engine_provider.dart';
 import 'package:token_watch/presentation/providers/settings_provider.dart';
 import 'package:token_watch/presentation/providers/usage_provider.dart';
 import 'package:token_watch/presentation/widgets/common/connection_status_badge.dart';
+import 'package:token_watch/presentation/widgets/common/hourglass_loader.dart';
 import 'package:token_watch/presentation/widgets/common/empty_state.dart';
 import 'package:token_watch/presentation/widgets/common/error_widget.dart';
 import 'package:token_watch/presentation/widgets/common/provider_icon.dart';
@@ -63,11 +64,7 @@ class ProviderDetailScreen extends ConsumerWidget {
                       .read(usageNotifierProvider.notifier)
                       .refreshProvider(_providerId),
               icon: isRefreshing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const HourglassLoader(size: 20)
                   : const Icon(Icons.refresh_rounded),
             ),
         ],

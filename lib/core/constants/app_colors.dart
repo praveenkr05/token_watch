@@ -4,14 +4,15 @@ import 'package:material_ui/material_ui.dart';
 class AppColors {
   AppColors._();
 
-  // ── Signature Brand Accents (Midnight Plum & Warm Amber) ───────
-  static const Color accentDark = Color(0xFFF59E42); // Warm Amber Gold
+  // ── Signature Brand Accents (Midnight Plum, Iris & Champagne Bronze) ──
+  static const Color accentDark = Color(0xFF9D84FF); // Soft Luminous Iris
   static const Color accentLight = Color(0xFF5B21B6); // Royal Plum Indigo
   static const Color heroCardStart = Color(0xFF1D0F38); // Midnight Plum
   static const Color heroCardEnd = Color(0xFF361B66); // Royal Indigo
   static const Color forestCard = heroCardStart; // Backward-compatible alias
   static const Color forestCardEnd = heroCardEnd; // Backward-compatible alias
-  static const Color secondaryDark = Color(0xFFA78BFA); // Luminous Lavender
+  static const Color secondaryDark =
+      Color(0xFFD99B66); // Muted Champagne Bronze
   static const Color secondaryLight = Color(0xFF1E113A); // Deep Plum Pill
   static const Color accentMutedDark = Color(0xFF2B1C42);
   static const Color accentMutedLight = Color(0xFFEDE9FE);
@@ -70,14 +71,14 @@ class AppColors {
   // ── Charts ─────────────────────────────────────────────────────
   static const List<Color> chartGradient = [
     Color(0xFF6D28D9),
-    Color(0xFFF59E42),
+    Color(0xFF9D84FF),
   ];
   static const List<Color> chartSeries = [
     Color(0xFF6D28D9),
-    Color(0xFFF59E42),
+    Color(0xFF9D84FF),
+    Color(0xFFD99B66),
     Color(0xFF10B981),
     Color(0xFF0EA5E9),
     Color(0xFFEC4899),
-    Color(0xFF8B5CF6),
   ];
 }
