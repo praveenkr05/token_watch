@@ -36,12 +36,6 @@ class AppTheme {
           displayColor: AppColors.textPrimaryDark,
         ),
         scaffoldBackgroundColor: Colors.transparent,
-        pageTransitionsTheme: const PageTransitionsTheme(
-          builders: {
-            TargetPlatform.android: ZoomPageTransitionsBuilder(),
-            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          },
-        ),
         cardTheme: CardThemeData(
           elevation: 0,
           margin: EdgeInsets.zero,
@@ -146,12 +140,6 @@ class AppTheme {
           displayColor: AppColors.textPrimaryLight,
         ),
         scaffoldBackgroundColor: Colors.transparent,
-        pageTransitionsTheme: const PageTransitionsTheme(
-          builders: {
-            TargetPlatform.android: ZoomPageTransitionsBuilder(),
-            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          },
-        ),
         cardTheme: CardThemeData(
           elevation: 0,
           margin: EdgeInsets.zero,
