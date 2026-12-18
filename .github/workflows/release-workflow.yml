@@ -76,7 +76,6 @@ jobs:
 
   build-ios-release:
     name: Build iOS Release
-    if: false # Skipped for now; Android-only deployment (enable when iOS is needed)
     needs: create-release
     runs-on: macos-latest
     steps:
