@@ -63,11 +63,7 @@ class CopilotProvider extends ProviderAdapter {
         availableSources: [SourceMode.api],
         apiUrl: '$_baseUrl/orgs/{org}/copilot/billing',
         capabilities: providerCapabilities,
-        pricing: {
-          'copilot_individual': 10.0,
-          'copilot_business': 19.0,
-          'copilot_enterprise': 39.0,
-        },
+        pricing: {},
       );
 
   @override
@@ -175,9 +171,8 @@ class CopilotProvider extends ProviderAdapter {
         providerId: ProviderId.copilot,
         fetchedAt: DateTime.now(),
         sourceUsed: 'api',
-        freshness: DataFreshness.unavailable,
-        statusMessage:
-            'Authenticated as @$login. Individual Copilot subscription usage is not exposed by GitHub API; configure an Organization slug for org seat & metrics reporting.',
+        freshness: DataFreshness.live,
+        statusMessage: 'Connected as @$login (Add Org slug for seat metrics).',
       );
     }
 
@@ -206,8 +201,8 @@ class CopilotProvider extends ProviderAdapter {
     int? activeSeats;
     int? totalSeats;
     if (seatBreakdown is Map) {
-      totalSeats = seatBreakdown['total'] as int?;
-      activeSeats = seatBreakdown['active_this_cycle'] as int?;
+      totalSeats = (seatBreakdown['total'] as num?)?.toInt();
+      activeSeats = (seatBreakdown['active_this_cycle'] as num?)?.toInt();
     }
 
     return ProviderSnapshot(

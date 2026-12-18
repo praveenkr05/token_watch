@@ -16,6 +16,7 @@ import 'package:token_watch/presentation/providers/usage_provider.dart';
 import 'package:token_watch/presentation/widgets/cards/provider_card.dart';
 import 'package:token_watch/presentation/widgets/charts/trend_line_chart.dart';
 import 'package:token_watch/presentation/widgets/common/empty_state.dart';
+import 'package:token_watch/presentation/widgets/common/quick_refresh_status_bar.dart';
 import 'package:token_watch/presentation/widgets/common/loading_widget.dart';
 import 'package:token_watch/presentation/widgets/common/section_header.dart';
 import 'package:token_watch/presentation/widgets/common/telemetry_ring.dart';
@@ -182,6 +183,15 @@ class DashboardScreen extends ConsumerWidget {
                 : ListView(
                     padding: AppSpacing.pagePadding,
                     children: [
+                      QuickRefreshStatusBar(
+                        lastSync: usageState.lastFullRefresh,
+                        autoRefreshEnabled: settings.autoRefreshEnabled,
+                        refreshIntervalMinutes:
+                            settings.refreshInterval.inMinutes,
+                        alertCount: usageState.activeAlerts.length,
+                        onTapAlerts: () => context.go('/settings'),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
                       if (usageState.activeAlerts.isNotEmpty) ...[
                         for (int i = 0;
                             i < usageState.activeAlerts.length;
@@ -487,19 +497,17 @@ class _SpendHeroCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Flexible(
-                      child: Text(
-                        'Monthly Spend',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.78),
-                        ),
+                    Text(
+                      'Monthly Spend',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.78),
                       ),
                     ),
-                    const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 7, vertical: 2),
@@ -509,8 +517,6 @@ class _SpendHeroCard extends StatelessWidget {
                       ),
                       child: Text(
                         qual,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: AppColors.accentDark,
                           fontWeight: FontWeight.w600,

@@ -54,16 +54,7 @@ class GoogleProvider extends ProviderAdapter {
         availableSources: [SourceMode.api],
         apiUrl: '$_baseUrl/v1beta/models',
         capabilities: providerCapabilities,
-        pricing: {
-          'gemini-2.5-pro_input': 0.00125,
-          'gemini-2.5-pro_output': 0.01,
-          'gemini-2.5-flash_input': 0.00015,
-          'gemini-2.5-flash_output': 0.0006,
-          'gemini-2.0-flash_input': 0.0001,
-          'gemini-2.0-flash_output': 0.0004,
-          'gemini-1.5-pro_input': 0.00125,
-          'gemini-1.5-pro_output': 0.005,
-        },
+        pricing: {},
       );
 
   @override
@@ -141,17 +132,13 @@ class GoogleProvider extends ProviderAdapter {
       providerId: ProviderId.google,
       fetchedAt: DateTime.now(),
       sourceUsed: 'api',
-      freshness: DataFreshness.unavailable,
-      statusMessage:
-          'API key verified ($count Gemini models accessible). Google AI Studio does not expose token usage or billing endpoints; check Google Cloud Console for Vertex AI usage.',
+      freshness: DataFreshness.live,
+      statusMessage: '$count Gemini models accessible.',
     );
   }
 
   @override
   Future<double> estimateCost(ProviderSnapshot snapshot) async {
-    final input = snapshot.inputTokens ?? 0;
-    final output = snapshot.outputTokens ?? 0;
-    if (input == 0 && output == 0) return 0.0;
-    return (input / 1000.0) * 0.00015 + (output / 1000.0) * 0.0006;
+    return snapshot.estimatedCost ?? 0.0;
   }
 }

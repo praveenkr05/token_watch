@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:token_watch/core/constants/app_spacing.dart';
+import 'package:token_watch/data/datasources/local/notification_service.dart';
 import 'package:token_watch/domain/entities/provider_id.dart';
 import 'package:token_watch/domain/entities/settings_config.dart';
 import 'package:token_watch/presentation/providers/analytics_provider.dart';
@@ -138,9 +139,8 @@ class SettingsScreen extends ConsumerWidget {
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.payments_outlined),
-                title: const Text('Budget Currency'),
-                subtitle: Text(
-                    'Default currency for spend caps (${settings.preferredCurrency})'),
+                title: const Text('Currency'),
+                subtitle: Text('Spend caps (${settings.preferredCurrency})'),
                 trailing: DropdownButton<String>(
                   value: settings.preferredCurrency,
                   underline: const SizedBox.shrink(),
@@ -267,7 +267,32 @@ class SettingsScreen extends ConsumerWidget {
                 title: const Text('Usage Alerts'),
                 subtitle: const Text('Alert when providers approach limits'),
                 value: settings.notificationsEnabled,
-                onChanged: settingsNotifier.setNotifications,
+                onChanged: (enabled) async {
+                  if (!enabled) {
+                    await settingsNotifier.setNotifications(false);
+                    return;
+                  }
+                  final granted = await NotificationService.requestPermission();
+                  if (!context.mounted) return;
+                  if (granted) {
+                    await settingsNotifier.setNotifications(true);
+                  } else {
+                    await settingsNotifier.setNotifications(false);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Enable notification permission in Android Settings.',
+                        ),
+                        action: SnackBarAction(
+                          label: 'Open',
+                          onPressed:
+                              NotificationService.openNotificationSettings,
+                        ),
+                      ),
+                    );
+                  }
+                },
               ),
               if (settings.notificationsEnabled) ...[
                 Padding(

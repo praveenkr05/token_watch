@@ -65,25 +65,41 @@ class SecureStorageDatasource {
     } catch (_) {}
   }
 
+  static const List<String> _knownFields = [
+    'api_key',
+    'org',
+    'org_id',
+    'team_id',
+    'region',
+    'workspace_id',
+  ];
+
   Future<Map<String, String>> getCredentialsForProvider(
     ProviderIdKey providerId,
   ) async {
-    final Map<String, String> all;
-    try {
-      all = await storage.readAll();
-    } catch (_) {
-      return {};
-    }
     final result = <String, String>{};
-    final apiKeyKey = _keyFor(providerId);
-    if (all.containsKey(apiKeyKey) && (all[apiKeyKey]?.isNotEmpty ?? false)) {
-      result['api_key'] = all[apiKeyKey]!;
+    try {
+      final all = await storage.readAll();
+      final apiKeyKey = _keyFor(providerId);
+      if (all.containsKey(apiKeyKey) && (all[apiKeyKey]?.isNotEmpty ?? false)) {
+        result['api_key'] = all[apiKeyKey]!;
+      }
+      final fieldPrefix = '$_prefix${providerId}_field_';
+      for (final entry in all.entries) {
+        if (entry.key.startsWith(fieldPrefix) && entry.value.isNotEmpty) {
+          final fieldName = entry.key.substring(fieldPrefix.length);
+          result[fieldName] = entry.value;
+        }
+      }
+      if (result.isNotEmpty) return result;
+    } catch (_) {
+      // Fall back to direct per-key reads if readAll() fails on Android Keystore.
     }
-    final fieldPrefix = '$_prefix${providerId}_field_';
-    for (final entry in all.entries) {
-      if (entry.key.startsWith(fieldPrefix) && entry.value.isNotEmpty) {
-        final fieldName = entry.key.substring(fieldPrefix.length);
-        result[fieldName] = entry.value;
+
+    for (final field in _knownFields) {
+      final val = await getCredential(providerId, field: field);
+      if (val != null && val.isNotEmpty) {
+        result[field] = val;
       }
     }
     return result;

@@ -209,6 +209,7 @@ class ProviderCard extends StatelessWidget {
                           child: Text(
                             primaryLimit != null
                                 ? '/ ${TokenDateUtils.formatCompactTokens(primaryLimit)}'
+                                    '${providerId == ProviderId.copilot ? ' seats' : (providerId == ProviderId.openrouter && snap.monthlyLimit == null ? ' reqs' : '')}'
                                 : 'tokens',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: cs.onSurfaceVariant,

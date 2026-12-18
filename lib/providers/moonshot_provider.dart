@@ -61,10 +61,7 @@ class MoonshotProvider extends ProviderAdapter {
         availableSources: [SourceMode.api],
         apiUrl: '$_intlBaseUrl/v1/users/me/balance',
         capabilities: providerCapabilities,
-        pricing: {
-          'kimi-k2_input': 0.0006,
-          'kimi-k2_output': 0.0025,
-        },
+        pricing: {},
       );
 
   @override

@@ -53,12 +53,7 @@ class DeepSeekProvider extends ProviderAdapter {
         availableSources: [SourceMode.api],
         apiUrl: '$_baseUrl/user/balance',
         capabilities: providerCapabilities,
-        pricing: {
-          'deepseek-chat_input': 0.00027,
-          'deepseek-chat_output': 0.0011,
-          'deepseek-reasoner_input': 0.00055,
-          'deepseek-reasoner_output': 0.00219,
-        },
+        pricing: {},
       );
 
   @override
