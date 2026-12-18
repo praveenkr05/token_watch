@@ -6,7 +6,9 @@ import 'package:token_watch/core/constants/app_colors.dart';
 import 'package:token_watch/core/constants/app_spacing.dart';
 import 'package:token_watch/core/utils/date_utils.dart';
 import 'package:token_watch/presentation/providers/analytics_provider.dart';
+import 'package:token_watch/presentation/providers/settings_provider.dart';
 import 'package:token_watch/presentation/providers/usage_provider.dart';
+import 'package:token_watch/presentation/widgets/cards/token_spend_velocity_card.dart';
 import 'package:token_watch/presentation/widgets/cards/usage_summary_card.dart';
 import 'package:token_watch/presentation/widgets/charts/trend_line_chart.dart';
 import 'package:token_watch/presentation/widgets/charts/usage_bar_chart.dart';
@@ -115,6 +117,7 @@ class AnalyticsScreen extends ConsumerWidget {
     final cs = theme.colorScheme;
     final state = ref.watch(analyticsNotifierProvider);
     final summary = state.summary;
+    final currency = ref.watch(settingsNotifierProvider).preferredCurrency;
 
     return Scaffold(
       appBar: AppBar(
@@ -228,6 +231,10 @@ class AnalyticsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (summary.dailySeries.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                TokenSpendVelocityCard(summary: summary, currency: currency),
+              ],
               const SizedBox(height: AppSpacing.md),
             ],
 
@@ -259,14 +266,14 @@ class AnalyticsScreen extends ConsumerWidget {
                     const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: UsageSummaryCard(
-                        label: summary.hasAuthoritativeCost &&
-                                !summary.hasEstimatedCost
-                            ? 'Total Cost'
-                            : 'Cost (Est.)',
-                        value: TokenDateUtils.formatCost(summary.totalCost),
+                        label: 'Total Cost',
+                        value: TokenDateUtils.formatCost(
+                          summary.totalCost,
+                          currency: currency,
+                        ),
                         subtitle: summary.hasAuthoritativeCost
-                            ? 'Billed data'
-                            : 'Est. from tokens',
+                            ? 'Provider billing'
+                            : 'No cost reported',
                         accentColor: AppColors.success,
                       ),
                     ),
@@ -305,6 +312,10 @@ class AnalyticsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (summary.dailySeries.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                TokenSpendVelocityCard(summary: summary, currency: currency),
+              ],
               const SizedBox(height: AppSpacing.lg),
 
               // Usage Over Time

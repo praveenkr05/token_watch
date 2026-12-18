@@ -126,6 +126,9 @@ class OpenRouterProvider extends ProviderAdapter {
     double? monthlySpend;
     double? totalCredits;
     double? totalUsage;
+    int? freeDailyUsed;
+    int? freeDailyLimit;
+    int? freeDailyRemaining;
     String? statusNote;
 
     if (data is Map) {
@@ -135,9 +138,20 @@ class OpenRouterProvider extends ProviderAdapter {
       final limitRemaining = (data['limit_remaining'] as num?)?.toDouble();
       monthlySpend = usageMonthly ?? usageAll;
 
+      final freeDaily = data['free_model_daily_requests'];
+      if (freeDaily is Map) {
+        freeDailyUsed = (freeDaily['used'] as num?)?.toInt();
+        freeDailyLimit = (freeDaily['limit'] as num?)?.toInt();
+        freeDailyRemaining = (freeDaily['remaining'] as num?)?.toInt();
+      }
+
       if (limit != null && limitRemaining != null) {
         statusNote =
             'Key limit: \$${limitRemaining.toStringAsFixed(2)} remaining of \$${limit.toStringAsFixed(2)}';
+      } else if (freeDailyLimit != null && freeDailyUsed != null) {
+        statusNote =
+            'Free tier: $freeDailyUsed / $freeDailyLimit daily requests'
+            '${freeDailyRemaining != null ? ' ($freeDailyRemaining left)' : ''}';
       }
     }
 
@@ -153,7 +167,7 @@ class OpenRouterProvider extends ProviderAdapter {
         if (cData is Map) {
           totalCredits = (cData['total_credits'] as num?)?.toDouble();
           totalUsage = (cData['total_usage'] as num?)?.toDouble();
-          if (totalCredits != null && totalUsage != null) {
+          if (totalCredits != null && totalCredits > 0 && totalUsage != null) {
             final remaining =
                 (totalCredits - totalUsage).clamp(0.0, totalCredits);
             statusNote =
@@ -229,12 +243,16 @@ class OpenRouterProvider extends ProviderAdapter {
 
     return ProviderSnapshot(
       providerId: ProviderId.openrouter,
+      sessionUsed: freeDailyUsed,
+      sessionLimit: freeDailyLimit,
       monthlyUsed: limitCents != null ? usedCents : totalTokens,
       monthlyLimit: limitCents,
       inputTokens: inputTokens,
       outputTokens: outputTokens,
-      requestCount: requestCount,
+      requestCount: requestCount ?? freeDailyUsed,
       modelBreakdown: modelBreakdown,
+      rateLimitRemaining: freeDailyRemaining,
+      rateLimitTotal: freeDailyLimit,
       fetchedAt: DateTime.now(),
       sourceUsed: 'api',
       estimatedCost: effectiveCost,

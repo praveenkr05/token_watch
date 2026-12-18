@@ -60,12 +60,7 @@ class XaiProvider extends ProviderAdapter {
         availableSources: [SourceMode.api],
         apiUrl: '$_baseUrl/v1/billing/teams/{team_id}/prepaid/balance',
         capabilities: providerCapabilities,
-        pricing: {
-          'grok-3_input': 0.003,
-          'grok-3_output': 0.015,
-          'grok-3-mini_input': 0.0003,
-          'grok-3-mini_output': 0.0005,
-        },
+        pricing: {},
       );
 
   @override

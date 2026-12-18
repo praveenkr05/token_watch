@@ -62,10 +62,7 @@ class ZaiProvider extends ProviderAdapter {
         availableSources: [SourceMode.api],
         apiUrl: '$_globalBaseUrl/api/monitor/usage/quota/limit',
         capabilities: providerCapabilities,
-        pricing: {
-          'glm-4.5_input': 0.0006,
-          'glm-4.5_output': 0.0022,
-        },
+        pricing: {},
       );
 
   @override

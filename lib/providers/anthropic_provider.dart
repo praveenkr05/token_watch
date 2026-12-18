@@ -55,16 +55,7 @@ class AnthropicProvider extends ProviderAdapter {
         availableSources: [SourceMode.api],
         apiUrl: '$_baseUrl/v1/organizations/usage_report/messages',
         capabilities: providerCapabilities,
-        pricing: {
-          'claude-3-7-sonnet_input': 0.003,
-          'claude-3-7-sonnet_output': 0.015,
-          'claude-3-5-sonnet_input': 0.003,
-          'claude-3-5-sonnet_output': 0.015,
-          'claude-3-5-haiku_input': 0.0008,
-          'claude-3-5-haiku_output': 0.004,
-          'claude-3-opus_input': 0.015,
-          'claude-3-opus_output': 0.075,
-        },
+        pricing: {},
       );
 
   @override
@@ -176,13 +167,16 @@ class AnthropicProvider extends ProviderAdapter {
         headers: headers,
       );
       if (modelsRes.statusCode == 200) {
+        final modelsJson = ProviderHttpHelper.decodeJsonObject(modelsRes);
+        final list = modelsJson['data'];
+        final count = list is List ? list.length : 0;
         return ProviderSnapshot(
           providerId: ProviderId.anthropic,
           fetchedAt: DateTime.now(),
           sourceUsed: 'api',
-          freshness: DataFreshness.unavailable,
+          freshness: DataFreshness.live,
           statusMessage:
-              'Standard API key verified. Organization usage and cost reporting require an Anthropic Admin key (sk-ant-admin-...).',
+              'Connected ($count models • Org usage requires Admin key).',
         );
       }
       ProviderHttpHelper.throwIfError(modelsRes, providerName: 'Anthropic');
@@ -211,10 +205,12 @@ class AnthropicProvider extends ProviderAdapter {
 
         for (final item in results) {
           if (item is! Map) continue;
-          final uncachedIn = item['uncached_input_tokens'] as int? ?? 0;
-          final cacheReadIn = item['cache_read_input_tokens'] as int? ?? 0;
+          final uncachedIn =
+              (item['uncached_input_tokens'] as num?)?.toInt() ?? 0;
+          final cacheReadIn =
+              (item['cache_read_input_tokens'] as num?)?.toInt() ?? 0;
           final input = uncachedIn + cacheReadIn;
-          final output = item['output_tokens'] as int? ?? 0;
+          final output = (item['output_tokens'] as num?)?.toInt() ?? 0;
           final tokens = input + output;
           final modelName = (item['model'] as String?) ?? 'unknown';
 
@@ -282,7 +278,7 @@ class AnthropicProvider extends ProviderAdapter {
       }
     } catch (_) {}
 
-    final snapshot = ProviderSnapshot(
+    return ProviderSnapshot(
       providerId: ProviderId.anthropic,
       sessionUsed: todayTokens,
       weeklyUsed: weekTokens,
@@ -295,33 +291,13 @@ class AnthropicProvider extends ProviderAdapter {
       fetchedAt: DateTime.now(),
       sourceUsed: 'api',
       estimatedCost: authoritativeCost,
-      costIsEstimated: authoritativeCost == null,
+      costIsEstimated: false,
       freshness: DataFreshness.live,
     );
-
-    if (authoritativeCost == null && monthTokens > 0) {
-      final est = await estimateCost(snapshot);
-      return snapshot.copyWith(estimatedCost: est, costIsEstimated: true);
-    }
-    return snapshot;
   }
 
   @override
   Future<double> estimateCost(ProviderSnapshot snapshot) async {
-    if (snapshot.modelBreakdown.isNotEmpty) {
-      double total = 0.0;
-      for (final entry in snapshot.modelBreakdown.entries) {
-        final model = entry.key;
-        final usage = entry.value;
-        final inRate = pricing['${model}_input'] ?? 0.003;
-        final outRate = pricing['${model}_output'] ?? 0.015;
-        total += (usage.inputTokens / 1000.0) * inRate +
-            (usage.outputTokens / 1000.0) * outRate;
-      }
-      return total;
-    }
-    final input = snapshot.inputTokens ?? ((snapshot.monthlyUsed ?? 0) ~/ 2);
-    final output = snapshot.outputTokens ?? ((snapshot.monthlyUsed ?? 0) ~/ 2);
-    return (input / 1000.0) * 0.003 + (output / 1000.0) * 0.015;
+    return snapshot.estimatedCost ?? 0.0;
   }
 }

@@ -276,13 +276,26 @@ void main() {
         if (request.url.path.endsWith('/key')) {
           return http.Response(
             jsonEncode({
-              'data': {'usage_monthly': 0.0, 'is_free_tier': true},
+              'data': {
+                'usage_monthly': 0.0,
+                'is_free_tier': true,
+                'free_model_daily_requests': {
+                  'used': 12,
+                  'limit': 50,
+                  'remaining': 38,
+                },
+              },
             }),
             200,
           );
         }
         if (request.url.path.endsWith('/credits')) {
-          return http.Response('Forbidden', 403);
+          return http.Response(
+            jsonEncode({
+              'data': {'total_credits': 0, 'total_usage': 0}
+            }),
+            200,
+          );
         }
         if (request.url.path.endsWith('/activity')) {
           return http.Response('Management key required', 403);
@@ -300,7 +313,10 @@ void main() {
       );
 
       expect(snapshot.estimatedCost, 0.0);
-      expect(snapshot.statusMessage, 'Connected');
+      expect(snapshot.sessionUsed, 12);
+      expect(snapshot.sessionLimit, 50);
+      expect(snapshot.rateLimitRemaining, 38);
+      expect(snapshot.statusMessage, contains('12 / 50 daily requests'));
     });
   });
 }

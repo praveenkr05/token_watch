@@ -71,6 +71,10 @@ class AlertService {
           ? (snap.estimatedCost! / budget)
           : null;
       final effectivePct = _maxPercent(pct, budgetPct);
+      final providerQuotaPct = settings.quotaThresholdPercentFor(id);
+      final threshold = providerQuotaPct != null
+          ? (providerQuotaPct / 100.0).clamp(0.05, 1.0)
+          : settings.alertThreshold;
 
       if (effectivePct != null) {
         final isBudget = budgetPct != null && (pct == null || budgetPct >= pct);
@@ -93,7 +97,7 @@ class AlertService {
               ),
             );
           }
-        } else if (effectivePct >= settings.alertThreshold) {
+        } else if (effectivePct >= threshold) {
           final key = '${id.id}_threshold';
           if (_canFire(key, now)) {
             _lastTriggered[key] = now;

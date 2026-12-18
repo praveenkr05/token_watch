@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:token_watch/data/datasources/local/notification_service.dart';
 import 'package:token_watch/data/errors.dart';
 import 'package:token_watch/domain/engine/fetch_orchestrator.dart';
 import 'package:token_watch/domain/engine/provider_engine.dart';
@@ -388,6 +389,7 @@ class UsageNotifier extends StateNotifier<UsageState> {
     );
 
     for (final alert in alerts) {
+      await NotificationService.showAlert(alert);
       await _engine.logActivityEvent(
         ActivityEvent(
           id: '${alert.providerId.id}_alert_${alert.triggeredAt.microsecondsSinceEpoch}',
