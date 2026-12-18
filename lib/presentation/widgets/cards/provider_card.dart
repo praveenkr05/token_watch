@@ -6,7 +6,6 @@ import 'package:token_watch/domain/entities/provider_id.dart';
 import 'package:token_watch/domain/entities/provider_snapshot.dart';
 import 'package:token_watch/domain/entities/usage_level.dart';
 import 'package:token_watch/presentation/widgets/common/connection_status_badge.dart';
-import 'package:token_watch/presentation/widgets/common/hourglass_loader.dart';
 import 'package:token_watch/presentation/widgets/common/provider_icon.dart';
 import 'package:token_watch/presentation/widgets/common/token_glass_card.dart';
 import 'package:token_watch/presentation/widgets/common/usage_progress_indicator.dart';
@@ -168,7 +167,12 @@ class ProviderCard extends StatelessWidget {
                             padding: EdgeInsets.zero,
                             onPressed: isRefreshing ? null : onRefresh,
                             icon: isRefreshing
-                                ? const HourglassLoader(size: 17)
+                                ? const SizedBox(
+                                    width: 15,
+                                    height: 15,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
                                 : Icon(
                                     Icons.refresh_rounded,
                                     size: 17,

@@ -6,6 +6,7 @@ import 'package:token_watch/domain/entities/provider_id.dart';
 import 'package:token_watch/presentation/providers/settings_provider.dart';
 import 'package:token_watch/presentation/widgets/common/provider_icon.dart';
 import 'package:token_watch/presentation/widgets/common/token_glass_card.dart';
+import 'package:token_watch/presentation/widgets/common/token_watch_logo.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -69,12 +70,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 children: [
                   Row(
                     children: [
-                      Image.asset(
-                        'assets/images/token_watch_logo.png',
-                        width: 26,
-                        height: 26,
-                        fit: BoxFit.contain,
-                      ),
+                      const TokenWatchLogo(size: 26),
                       const SizedBox(width: 8),
                       Text('Token Watch', style: theme.textTheme.titleMedium),
                     ],

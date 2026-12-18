@@ -8,7 +8,6 @@ import 'package:token_watch/presentation/providers/api_keys_provider.dart';
 import 'package:token_watch/presentation/providers/engine_provider.dart';
 import 'package:token_watch/presentation/providers/settings_provider.dart';
 import 'package:token_watch/presentation/providers/usage_provider.dart';
-import 'package:token_watch/presentation/widgets/common/hourglass_loader.dart';
 import 'package:token_watch/presentation/widgets/common/provider_icon.dart';
 import 'package:token_watch/presentation/widgets/common/token_glass_card.dart';
 import 'package:token_watch/providers/base_provider.dart';
@@ -169,7 +168,7 @@ class _ConnectProviderScreenState extends ConsumerState<ConnectProviderScreen> {
         ],
       ),
       body: !_loadedExisting
-          ? const Center(child: HourglassLoader(size: 32))
+          ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: AppSpacing.pagePadding,
               children: [
@@ -288,7 +287,13 @@ class _ConnectProviderScreenState extends ConsumerState<ConnectProviderScreen> {
                             child: OutlinedButton(
                               onPressed: isTesting ? null : _testConnection,
                               child: isTesting
-                                  ? const HourglassLoader(size: 18)
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
                                   : const Text('Test Connection'),
                             ),
                           ),
@@ -297,7 +302,13 @@ class _ConnectProviderScreenState extends ConsumerState<ConnectProviderScreen> {
                             child: FilledButton(
                               onPressed: isSaving ? null : _saveAndContinue,
                               child: isSaving
-                                  ? const HourglassLoader(size: 18)
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
                                   : const Text('Save & Sync'),
                             ),
                           ),

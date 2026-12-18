@@ -16,11 +16,11 @@ import 'package:token_watch/presentation/providers/usage_provider.dart';
 import 'package:token_watch/presentation/widgets/cards/provider_card.dart';
 import 'package:token_watch/presentation/widgets/charts/trend_line_chart.dart';
 import 'package:token_watch/presentation/widgets/common/empty_state.dart';
-import 'package:token_watch/presentation/widgets/common/hourglass_loader.dart';
 import 'package:token_watch/presentation/widgets/common/loading_widget.dart';
 import 'package:token_watch/presentation/widgets/common/section_header.dart';
 import 'package:token_watch/presentation/widgets/common/telemetry_ring.dart';
 import 'package:token_watch/presentation/widgets/common/token_glass_card.dart';
+import 'package:token_watch/presentation/widgets/common/token_watch_logo.dart';
 import 'package:token_watch/presentation/widgets/common/usage_progress_indicator.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -80,12 +80,7 @@ class DashboardScreen extends ConsumerWidget {
         titleSpacing: AppSpacing.md,
         title: Row(
           children: [
-            Image.asset(
-              'assets/images/token_watch_logo.png',
-              width: 32,
-              height: 32,
-              fit: BoxFit.contain,
-            ),
+            const TokenWatchLogo(size: 30),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -131,7 +126,11 @@ class DashboardScreen extends ConsumerWidget {
                   ? null
                   : () => ref.read(usageNotifierProvider.notifier).refreshAll(),
               child: usageState.refreshState == RefreshState.loading
-                  ? const HourglassLoader(size: 18)
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Icon(Icons.refresh_rounded, size: 19),
             ),
           ),
